@@ -15,3 +15,6 @@ secrets/
 *.eml
 !test/fixtures/*.eml
 
+
+# local compose overrides (e.g. secrets)
+docker-compose.override.yml
