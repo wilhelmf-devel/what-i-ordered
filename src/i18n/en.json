@@ -23,7 +23,6 @@
   },
   "order": {
     "orderedOn": "Ordered on {date}",
-    "firstSeen": "Seen on {date}",
     "total": "Amount",
     "noTotal": "Amount unknown",
     "moreItems": "+{n} more",
@@ -44,7 +43,9 @@
     "mailFolder": "Folder",
     "reasons": "Warning signs",
     "back": "Back to overview",
-    "notFound": "This order does not exist."
+    "notFound": "This order does not exist.",
+    "done": "Done",
+    "mailDate": "E-mail of {date}"
   },
   "status": {
     "ordered": "Ordered – not shipped yet",
@@ -55,26 +56,30 @@
     "cancelled": "Cancelled",
     "return_started": "Sent back – money not refunded yet",
     "refunded": "Money refunded",
-    "unknown": "No matching order known"
+    "unknown": "No matching order known",
+    "deliveredMail": "Delivered according to the shipping e-mail"
   },
   "warning": {
     "suspicious": "Suspicious – do not pay, check first",
     "disputed": "Not right – please sort out",
-    "orphan": "Please check – no matching order",
-    "overdue": "Delivery overdue",
+    "orphan": "No order confirmation found",
+    "overdue": "Delivery overdue – has it arrived?",
     "refund_missing": "Money not refunded yet"
   },
   "check": {
     "confirmQuestion": "Did I order this?",
-    "ok": "Yes – I ordered this",
-    "disputed": "Not right",
+    "ok": "Yes",
+    "disputed": "No",
     "arrivedQuestion": "Has it arrived?",
-    "arrived": "Arrived",
+    "arrived": "Yes",
     "notArrived": "Not arrived yet",
     "arrivedPossibleFrom": "possible from {date}",
     "undoHint": "Tap again to undo",
     "saved": "Saved",
-    "error": "That did not work. Please try again."
+    "error": "That did not work. Please try again.",
+    "okLabel": "Yes – I ordered this",
+    "disputedLabel": "No – not right",
+    "arrivedLabel": "Yes – it has arrived"
   },
   "category": {
     "order_confirmation": "Order confirmed",
@@ -137,5 +142,27 @@
     "footer": "This message was generated automatically by what-i-ordered. It intentionally contains no links or attachments from the original e-mail.",
     "linkRemoved": "[link removed]",
     "unknown": "unknown"
+  },
+  "steps": {
+    "label": "Progress",
+    "ordered": "Ordered",
+    "shipped": "On its way",
+    "delivered": "Delivered"
+  },
+  "section": {
+    "danger": "Attention",
+    "dangerHint": "Something is wrong here. Please look at these first.",
+    "attention": "Please check",
+    "attentionHint": "Nothing to worry about – just take a quick look.",
+    "confirm": "Still to confirm",
+    "confirmHint": "Did I order this? Has it arrived?"
+  },
+  "banner": {
+    "danger": "Attention – {n} × please look first",
+    "dangerText": "Do not pay and do not click links in these e-mails until this is sorted out.",
+    "show": "Show"
+  },
+  "footer": {
+    "status": "System status"
   }
 }

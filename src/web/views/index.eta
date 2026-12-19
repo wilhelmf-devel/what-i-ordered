@@ -1,19 +1,46 @@
 <% layout('layout') %>
+<% const t = it.t; const dangerCount = it.counts.warnings; %>
+<% if (dangerCount > 0 && it.tab !== 'warnings') { %>
+<section class="banner banner-danger" aria-labelledby="banner-title">
+  <span class="banner-icon"><%~ it.icon('flag') %></span>
+  <div class="banner-body">
+    <h2 id="banner-title" class="banner-title"><%= t('banner.danger', { n: dangerCount }) %></h2>
+    <p><%= t('banner.dangerText') %></p>
+  </div>
+  <a class="btn btn-danger" href="/?tab=warnings"><%= t('banner.show') %> <%~ it.icon('chevronRight') %></a>
+</section>
+<% } %>
+
 <nav class="tabs" aria-label="<%= it.t('app.title') %>">
 <% for (const tab of it.tabs) { %>
-  <a class="tab<%= tab === 'warnings' && it.counts.warnings > 0 ? ' tab-warn' : '' %>" href="/?tab=<%= tab %>" <%~ tab === it.tab ? 'aria-current="page"' : '' %>>
-    <%= tab === 'warnings' && it.counts.warnings > 0 ? '⚠ ' : '' %><%= it.t('tabs.' + tab) %> <span class="count">(<%= it.counts[tab] %>)</span>
+  <a class="tab<%= tab === 'warnings' && dangerCount > 0 ? ' tab-danger' : '' %>" href="/?tab=<%= tab %>" <%~ tab === it.tab ? 'aria-current="page"' : '' %>>
+    <span class="tab-label"><% if (tab === 'warnings' && dangerCount > 0) { %><%~ it.icon('flag') %> <% } %><%= t('tabs.' + tab) %></span>
+    <span class="count"><%= it.counts[tab] %></span>
   </a>
 <% } %>
 </nav>
 
 <% if (it.orders.length === 0) { %>
-  <p class="empty"><span aria-hidden="true"><%= it.tab === 'all' ? '📭' : '✅' %></span> <%= it.t('empty.' + it.tab) %></p>
+  <div class="empty">
+    <span class="empty-icon"><%~ it.icon(it.tab === 'all' ? 'package' : 'check') %></span>
+    <p><%= t('empty.' + it.tab) %></p>
+  </div>
 <% } else if (it.tab === 'all') { %>
   <% for (const g of it.groups) { %>
-  <section class="month">
-    <h2 class="month-title"><%= g.label %></h2>
+  <section class="group">
+    <h2 class="group-title"><%= g.label %></h2>
     <% for (const order of g.orders) { %><%~ include('card', { ...it, order, detail: false }) %><% } %>
+  </section>
+  <% } %>
+<% } else if (it.tab === 'check') { %>
+  <% for (const s of it.sections) { %>
+  <section class="group group-<%= s.key %>" aria-labelledby="sec-<%= s.key %>">
+    <h2 class="group-title" id="sec-<%= s.key %>">
+      <% if (s.key === 'danger') { %><%~ it.icon('flag') %><% } else if (s.key === 'attention') { %><%~ it.icon('alert') %><% } else { %><%~ it.icon('check') %><% } %>
+      <%= t('section.' + s.key) %> <span class="group-count"><%= s.orders.length %></span>
+    </h2>
+    <p class="group-hint"><%= t('section.' + s.key + 'Hint') %></p>
+    <% for (const order of s.orders) { %><%~ include('card', { ...it, order, detail: false }) %><% } %>
   </section>
   <% } %>
 <% } else { %>

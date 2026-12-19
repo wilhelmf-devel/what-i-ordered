@@ -34,7 +34,41 @@ describe('web', () => {
     expect(res.body).toMatch(/48,99\s€/);
     expect(res.body).toContain('Bestellt am Do, 10.12.2026');
     expect(res.body).toContain('+2 weitere');
-    expect(res.body).toContain('Passt – habe ich bestellt');
+    expect(res.body).toContain('Ja – habe ich bestellt');
+  });
+
+  it('tabs: "warnings" holds only red warnings, "to check" is split into sections, most urgent first', async () => {
+    const { app, db } = setup();
+    const add = (x: Parameters<typeof extraction>[0], at: string) =>
+      mergeExtraction(db, { emailId: insertEmail(db, {}), occurredAt: at, extraction: extraction(x), fallbackMerchantName: 'x', fallbackMerchantDomain: null, now });
+    add({ category: 'suspicious', merchant_name: 'Fake Inkasso', merchant_domain: 'fake.example', order_number: null, total_cents: 2350, order_date: null, is_suspicious: true }, '2026-12-15T10:00:00Z');
+    add({ category: 'shipping', merchant_name: 'Kleiner Laden', merchant_domain: 'klein.example', order_number: 'K1', total_cents: null, order_date: null }, '2026-11-20T10:00:00Z');
+    const check = (await app.inject('/')).body;
+    const pos = (needle: string) => check.indexOf(needle);
+    expect(pos('id="sec-danger"')).toBeGreaterThan(0);
+    expect(pos('id="sec-danger"')).toBeLessThan(pos('id="sec-attention"'));
+    expect(pos('id="sec-attention"')).toBeLessThan(pos('id="sec-confirm"'));
+    expect(pos('Fake Inkasso')).toBeLessThan(pos('Kleiner Laden'));
+    expect(check).toContain('Achtung – 1 × bitte zuerst ansehen');
+    const warnings = (await app.inject('/?tab=warnings')).body;
+    expect(warnings).toContain('Fake Inkasso');
+    expect(warnings).not.toContain('Kleiner Laden');
+    expect(warnings).not.toContain('Beispiel Shop');
+  });
+
+  it('shows the date of the mail, not the date it was processed', async () => {
+    const { app, db } = setup();
+    mergeExtraction(db, {
+      emailId: insertEmail(db, {}),
+      occurredAt: '2026-10-03T08:00:00Z',
+      extraction: extraction({ category: 'shipping', merchant_name: 'Altbestand', merchant_domain: 'alt.example', order_number: 'A1', order_date: null, total_cents: null }),
+      fallbackMerchantName: 'x',
+      fallbackMerchantDomain: null,
+      now,
+    });
+    const body = (await app.inject('/?tab=all')).body;
+    expect(body).toContain('E-Mail vom Sa, 03.10.2026');
+    expect(body).toContain('Oktober 2026');
   });
 
   it('JSON API: confirm and undo', async () => {

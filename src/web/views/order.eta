@@ -1,12 +1,15 @@
 <% layout('layout', { ...it, title: it.order.merchant_name }) %>
-<% const o = it.order; const i = it.i18n; const t = it.t; %>
-<p><a class="back-link" href="/"><span aria-hidden="true">‹</span> <%= t('order.back') %></a></p>
+<% const o = it.order; const i = it.i18n; const t = it.t; const icon = it.icon; %>
+<% const catIcons = { order_confirmation: 'cart', shipping: 'truck', delivery: 'home', invoice: 'doc', payment_receipt: 'coin', return: 'return', refund: 'coin', cancellation: 'ban', suspicious: 'flag', irrelevant: 'mail' }; %>
+<p class="back"><a class="back-link" href="/"><%~ icon('chevronLeft') %> <%= t('order.back') %></a></p>
 
 <%~ include('card', { ...it, detail: true }) %>
 
+<% const hasFacts = o.order_number || o.order_date || o.total_cents !== null || o.payment_method || o.expected_delivery_date || o.carrier || o.tracking_number; %>
+<% if (hasFacts) { %>
 <section class="panel">
   <dl class="facts">
-    <% if (o.order_number) { %><dt><%= t('order.orderNumber') %></dt><dd><%= o.order_number %></dd><% } %>
+    <% if (o.order_number) { %><dt><%= t('order.orderNumber') %></dt><dd class="mono"><%= o.order_number %></dd><% } %>
     <% if (o.order_date) { %><dt><%= t('order.orderedOn', { date: '' }).trim() %></dt><dd><%= i.date(o.order_date) %></dd><% } %>
     <% if (o.total_cents !== null) { %><dt><%= t('order.total') %></dt><dd><%= i.money(o.total_cents, o.currency) %></dd><% } %>
     <% if (o.payment_method) { %><dt><%= t('order.paymentMethod') %></dt><dd><%= o.payment_method %></dd><% } %>
@@ -15,6 +18,7 @@
     <% if (o.tracking_number) { %><dt><%= t('order.tracking') %></dt><dd class="mono"><%= o.tracking_number %></dd><% } %>
   </dl>
 </section>
+<% } %>
 
 <section class="panel">
   <h2><%= t('order.items') %></h2>
@@ -24,7 +28,7 @@
     <li><span><%= item.quantity > 1 ? item.quantity + ' × ' : '' %><%= item.name %></span><% if (item.price_cents !== null) { %> <span class="price"><%= i.money(item.price_cents, o.currency) %></span><% } %></li>
     <% } %>
   </ul>
-  <% } else { %><p><%= t('order.noItems') %></p><% } %>
+  <% } else { %><p class="muted"><%= t('order.noItems') %></p><% } %>
 </section>
 
 <section class="panel">
@@ -32,21 +36,26 @@
   <ol class="timeline">
     <% for (const e of it.events) { %>
     <li class="event<%= e.suspicious ? ' event-danger' : '' %>">
-      <p class="event-head"><strong><%= e.suspicious ? '🚩 ' : '' %><%= t('category.' + e.category) %></strong> · <%= i.date(e.occurred_at) %></p>
-      <% if (e.summary) { %><p><%= e.summary %></p><% } %>
-      <% if (e.suspicious_reasons.length) { %>
-      <p class="reasons-title"><%= t('order.reasons') %>:</p>
-      <ul class="reasons"><% for (const r of e.suspicious_reasons) { %><li><%= r %></li><% } %></ul>
-      <% } %>
-      <details class="mailref">
-        <summary><%= t('order.mail') %></summary>
-        <dl>
-          <dt><%= t('order.mailFrom') %></dt><dd><%= e.email.from_name ? e.email.from_name + ' ' : '' %>&lt;<%= e.email.from_address || '?' %>&gt;</dd>
-          <dt><%= t('order.mailSubject') %></dt><dd><%= e.email.subject || '' %></dd>
-          <dt><%= t('order.mailFolder') %></dt><dd><%= e.email.folder %> · <%= i.dateTime(e.email.received_at) %></dd>
-        </dl>
-        <% if (e.webmail) { %><a class="btn btn-link" href="<%= e.webmail %>" target="_blank" rel="noopener noreferrer"><%= t('order.openMail') %></a><% } %>
-      </details>
+      <span class="event-dot"><%~ icon(e.suspicious ? 'flag' : (catIcons[e.category] || 'mail')) %></span>
+      <div class="event-body">
+        <p class="event-head"><strong><%= t('category.' + e.category) %></strong> <span class="event-date"><%= i.date(e.occurred_at) %></span></p>
+        <% if (e.summary) { %><p><%= e.summary %></p><% } %>
+        <% if (e.suspicious_reasons.length) { %>
+        <div class="reasons-box">
+          <p class="reasons-title"><%= t('order.reasons') %>:</p>
+          <ul class="reasons"><% for (const r of e.suspicious_reasons) { %><li><%= r %></li><% } %></ul>
+        </div>
+        <% } %>
+        <details class="mailref">
+          <summary><%~ icon('mail') %> <%= t('order.mail') %></summary>
+          <dl>
+            <dt><%= t('order.mailFrom') %></dt><dd><%= e.email.from_name ? e.email.from_name + ' ' : '' %>&lt;<%= e.email.from_address || '?' %>&gt;</dd>
+            <dt><%= t('order.mailSubject') %></dt><dd><%= e.email.subject || '' %></dd>
+            <dt><%= t('order.mailFolder') %></dt><dd><%= e.email.folder %> · <%= i.dateTime(e.email.received_at) %></dd>
+          </dl>
+          <% if (e.webmail) { %><a class="btn" href="<%= e.webmail %>" target="_blank" rel="noopener noreferrer"><%= t('order.openMail') %></a><% } %>
+        </details>
+      </div>
     </li>
     <% } %>
   </ol>

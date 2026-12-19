@@ -14,6 +14,7 @@ export interface OrderView extends OrderRow {
   items: OrderItem[];
   warnings: Warning[];
   gate: ArrivalGate;
+  /** Date of the earliest mail of this order (not when the app processed it, which may be a backfill). */
   created_date: string;
   return_started_date: string | null;
   has_shipping_event: number;
@@ -32,10 +33,11 @@ export interface ViewSettings {
 const BASE_QUERY = `
   SELECT o.*,
     (SELECT MAX(occurred_at) FROM order_events e WHERE e.order_id = o.id AND e.category = 'return') AS return_started_at,
-    EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.category IN ('shipping', 'delivery')) AS has_shipping_event
+    EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.category IN ('shipping', 'delivery')) AS has_shipping_event,
+    COALESCE((SELECT MIN(occurred_at) FROM order_events e WHERE e.order_id = o.id), o.created_at) AS first_seen_at
   FROM orders o`;
 
-type RawRow = OrderRow & { return_started_at: string | null; has_shipping_event: number };
+type RawRow = OrderRow & { return_started_at: string | null; has_shipping_event: number; first_seen_at: string };
 
 function toView(db: Db, rows: RawRow[], s: ViewSettings): OrderView[] {
   if (rows.length === 0) return [];
@@ -53,7 +55,7 @@ function toView(db: Db, rows: RawRow[], s: ViewSettings): OrderView[] {
     byOrder.set(it.order_id, list);
   }
   return rows.map((r) => {
-    const created_date = dateInTz(r.created_at, s.timeZone);
+    const created_date = dateInTz(r.first_seen_at, s.timeZone);
     const return_started_date = r.return_started_at ? dateInTz(r.return_started_at, s.timeZone) : null;
     const base = { ...r, created_date, return_started_date };
     return {
@@ -71,7 +73,7 @@ function toView(db: Db, rows: RawRow[], s: ViewSettings): OrderView[] {
 }
 
 export function listOrders(db: Db, s: ViewSettings): OrderView[] {
-  const rows = db.prepare(`${BASE_QUERY} ORDER BY COALESCE(o.order_date, substr(o.created_at, 1, 10)) DESC, o.id DESC`).all() as RawRow[];
+  const rows = db.prepare(`${BASE_QUERY} ORDER BY COALESCE(o.order_date, substr(first_seen_at, 1, 10)) DESC, o.id DESC`).all() as RawRow[];
   return toView(db, rows, s);
 }
 

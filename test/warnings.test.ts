@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivalGate, computeWarnings, deriveStatus, type WarningInput } from '../src/pipeline/status.js';
+import { arrivalGate, computeWarnings, deriveStatus, severity, type WarningInput } from '../src/pipeline/status.js';
 
 const s = { today: '2026-12-19', deliveryOverdueDays: 14, returnRefundWarnDays: 21 };
 const base: WarningInput = {
@@ -40,6 +40,20 @@ describe('warnings', () => {
   it('suspicious, disputed and orphan', () => {
     expect(computeWarnings({ ...base, suspicious: 1, orphan: 1 }, s)).toEqual(['suspicious', 'orphan']);
     expect(computeWarnings({ ...base, user_confirmed: 'disputed' }, s)).toEqual(['disputed']);
+  });
+
+  it('the user saying "yes, I ordered this" settles a missing order confirmation', () => {
+    expect(computeWarnings({ ...base, orphan: 1 }, s)).toEqual(['orphan']);
+    expect(computeWarnings({ ...base, orphan: 1, user_confirmed: 'ok' }, s)).toEqual([]);
+    expect(computeWarnings({ ...base, orphan: 1, suspicious: 1, user_confirmed: 'ok' }, s)).toEqual(['suspicious']);
+  });
+
+  it('severity: red for what needs action, amber for a look', () => {
+    expect(severity([])).toBeNull();
+    expect(severity(['orphan', 'overdue'])).toBe('attention');
+    expect(severity(['overdue', 'refund_missing'])).toBe('danger');
+    expect(severity(['disputed'])).toBe('danger');
+    expect(severity(['suspicious', 'orphan'])).toBe('danger');
   });
 
   it('arrival gating', () => {

@@ -4,23 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
   <title><%= it.title ? it.title + ' – ' : '' %><%= it.t('app.title') %></title>
   <link rel="stylesheet" href="/static/style.css">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
+  <%~ it.iconSprite %>
   <a class="skip" href="#main"><%= it.t('app.skip') %></a>
   <header class="top">
-    <a class="brand" href="/"><span aria-hidden="true">📦</span> <%= it.t('app.title') %></a>
-    <form class="textsize" method="post" action="/prefs/textsize" aria-label="<%= it.t('textsize.label') %>">
-      <button class="btn btn-small" name="dir" value="down" aria-label="<%= it.t('textsize.smallerLabel') %>" <%= it.textSize <= 0 ? 'disabled' : '' %>><%= it.t('textsize.smaller') %></button>
-      <button class="btn btn-small" name="dir" value="up" aria-label="<%= it.t('textsize.largerLabel') %>" <%= it.textSize >= it.textSizes - 1 ? 'disabled' : '' %>><%= it.t('textsize.larger') %></button>
-    </form>
+    <div class="top-inner">
+      <a class="brand" href="/"><span class="brand-mark"><%~ it.icon('package') %></span> <span><%= it.t('app.title') %></span></a>
+      <form class="textsize" method="post" action="/prefs/textsize" aria-label="<%= it.t('textsize.label') %>">
+        <button class="btn btn-small" name="dir" value="down" aria-label="<%= it.t('textsize.smallerLabel') %>" <%= it.textSize <= 0 ? 'disabled' : '' %>><%= it.t('textsize.smaller') %></button>
+        <button class="btn btn-small" name="dir" value="up" aria-label="<%= it.t('textsize.largerLabel') %>" <%= it.textSize >= it.textSizes - 1 ? 'disabled' : '' %>><%= it.t('textsize.larger') %></button>
+      </form>
+    </div>
   </header>
   <main id="main">
 <%~ it.body %>
   </main>
+  <footer class="foot"><a href="/status"><%= it.t('footer.status') %></a></footer>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <template id="msg-error"><%= it.t('check.error') %></template>
 </body>

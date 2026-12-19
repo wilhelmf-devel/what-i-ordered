@@ -1,13 +1,14 @@
 <% layout('layout', { ...it, title: it.t('statusPage.title') }) %>
 <% const t = it.t; const i = it.i18n; const r = it.run; %>
-<h1><%= t('statusPage.title') %></h1>
+<p class="back"><a class="back-link" href="/"><%~ it.icon('chevronLeft') %> <%= t('order.back') %></a></p>
+<h1 class="page-title"><%= t('statusPage.title') %></h1>
 <section class="panel">
   <dl class="facts">
     <dt><%= t('statusPage.lastRun') %></dt>
     <dd><%= r.running ? t('statusPage.running') : (r.lastFinishedAt ? i.dateTime(r.lastFinishedAt) : t('statusPage.never')) %></dd>
     <% if (r.lastOk !== null) { %>
     <dt><%= t('statusPage.lastRunResult') %></dt>
-    <dd><%= r.lastOk ? '✅ ' + t('statusPage.ok') : '❌ ' + t('statusPage.crashed') %></dd>
+    <dd><% if (r.lastOk) { %><span class="ok-text"><%~ it.icon('check') %> <%= t('statusPage.ok') %></span><% } else { %><span class="danger-text"><%~ it.icon('x') %> <%= t('statusPage.crashed') %></span><% } %></dd>
     <% } %>
     <% if (r.lastError) { %><dt><%= t('statusPage.lastError') %></dt><dd class="mono"><%= r.lastError %></dd><% } %>
     <dt><%= t('statusPage.nextRun') %></dt><dd><%= r.nextRunAt ? i.dateTime(r.nextRunAt) : '–' %> (<%= t('statusPage.interval', { n: it.cfg.interval }) %>)</dd>
@@ -20,7 +21,7 @@
     <dt><%= t('statusPage.mailsPending') %></dt><dd><%= it.counts.pending || 0 %></dd>
     <dt><%= t('statusPage.mailsExtracted') %></dt><dd><%= it.counts.extracted || 0 %></dd>
     <dt><%= t('statusPage.mailsIrrelevant') %></dt><dd><%= it.counts.irrelevant || 0 %></dd>
-    <dt><%= t('statusPage.mailsFailed') %></dt><dd><%= (it.counts.failed || 0) > 0 ? '⚠ ' : '' %><%= it.counts.failed || 0 %></dd>
+    <dt><%= t('statusPage.mailsFailed') %></dt><dd><% if ((it.counts.failed || 0) > 0) { %><span class="danger-text"><%~ it.icon('alert') %> <%= it.counts.failed %></span><% } else { %>0<% } %></dd>
     <dt><%= t('statusPage.orders') %></dt><dd><%= it.orders %></dd>
   </dl>
 </section>

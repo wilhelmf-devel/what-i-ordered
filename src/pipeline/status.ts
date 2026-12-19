@@ -39,6 +39,15 @@ export function deriveStatus(events: StatusEvent[], userArrived: boolean): Order
 export const WARNINGS = ['suspicious', 'disputed', 'orphan', 'overdue', 'refund_missing'] as const;
 export type Warning = (typeof WARNINGS)[number];
 
+/** Warnings that need action and stand out in red; the others ask for a look (amber). */
+export const DANGER_WARNINGS: ReadonlySet<Warning> = new Set(['suspicious', 'disputed', 'refund_missing']);
+export type Severity = 'danger' | 'attention' | null;
+
+export function severity(warnings: readonly Warning[]): Severity {
+  if (warnings.some((w) => DANGER_WARNINGS.has(w))) return 'danger';
+  return warnings.length > 0 ? 'attention' : null;
+}
+
 export interface WarningInput {
   status: string;
   suspicious: number | boolean;
@@ -63,7 +72,8 @@ export function computeWarnings(o: WarningInput, s: WarningSettings): Warning[] 
   const w: Warning[] = [];
   if (o.suspicious) w.push('suspicious');
   if (o.user_confirmed === 'disputed') w.push('disputed');
-  if (o.orphan) w.push('orphan');
+  // The user vouching for the order ("yes, I ordered this") settles the missing confirmation.
+  if (o.orphan && o.user_confirmed !== 'ok') w.push('orphan');
 
   const notDelivered = (o.status === 'ordered' || o.status === 'shipped') && !o.user_arrived;
   if (notDelivered && !o.suspicious && o.user_confirmed !== 'disputed') {

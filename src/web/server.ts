@@ -18,7 +18,9 @@ import {
   type ViewSettings,
 } from '../pipeline/orders.js';
 import type { RunInfo } from '../scheduler.js';
+import { severity } from '../pipeline/status.js';
 import { webmailUrl } from '../util/webmail.js';
+import { ICON_SPRITE, icon } from './icons.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TABS = ['check', 'all', 'warnings'] as const;
@@ -65,12 +67,28 @@ export function inCheckTab(o: OrderView): boolean {
   return o.user_confirmed === null || o.warnings.length > 0;
 }
 
+/** Sections of the "to check" tab, most urgent first. Empty sections are left out. */
+export type CheckSection = 'danger' | 'attention' | 'confirm';
+
+export function checkSections(orders: OrderView[]): { key: CheckSection; orders: OrderView[] }[] {
+  const list = orders.filter(inCheckTab);
+  const sections: { key: CheckSection; orders: OrderView[] }[] = [
+    { key: 'danger', orders: list.filter((o) => severity(o.warnings) === 'danger') },
+    { key: 'attention', orders: list.filter((o) => severity(o.warnings) === 'attention') },
+    { key: 'confirm', orders: list.filter((o) => severity(o.warnings) === null) },
+  ];
+  return sections.filter((s) => s.orders.length > 0);
+}
+
+/**
+ * "warnings" holds only what needs action (red: suspicious, disputed, refund missing); amber hints
+ * like "overdue" or "no order confirmation" are common after a backfill and would drown them out.
+ * They are listed in the "to check" tab instead.
+ */
 export function selectTab(orders: OrderView[], tab: Tab): OrderView[] {
   if (tab === 'all') return orders;
-  if (tab === 'warnings') return orders.filter((o) => o.warnings.length > 0);
-  // "To check": warnings first, then newest first (orders already arrive newest first).
-  const list = orders.filter(inCheckTab);
-  return [...list.filter((o) => o.warnings.length > 0), ...list.filter((o) => o.warnings.length === 0)];
+  if (tab === 'warnings') return orders.filter((o) => severity(o.warnings) === 'danger');
+  return checkSections(orders).flatMap((s) => s.orders);
 }
 
 export function buildServer(deps: WebDeps): FastifyInstance {
@@ -98,6 +116,9 @@ export function buildServer(deps: WebDeps): FastifyInstance {
     textSize: textSize(req),
     textSizes: TEXT_SIZES.length,
     back: req.url,
+    icon,
+    iconSprite: ICON_SPRITE,
+    severity,
   });
 
   const render = (reply: FastifyReply, view: string, data: Record<string, unknown>, code = 200) =>
@@ -120,6 +141,7 @@ export function buildServer(deps: WebDeps): FastifyInstance {
     const all = listOrders(db, settings());
     const counts = Object.fromEntries(TABS.map((t) => [t, selectTab(all, t).length])) as Record<Tab, number>;
     const orders = selectTab(all, tab);
+    const sections = tab === 'check' ? checkSections(all) : [];
     const groups: { label: string; orders: OrderView[] }[] = [];
     if (tab === 'all') {
       for (const o of orders) {
@@ -130,7 +152,7 @@ export function buildServer(deps: WebDeps): FastifyInstance {
         else groups.push({ label, orders: [o] });
       }
     }
-    return render(reply, 'index', { ...base(req), tab, tabs: TABS, counts, orders, groups });
+    return render(reply, 'index', { ...base(req), tab, tabs: TABS, counts, orders, groups, sections });
   });
 
   app.get('/orders/:id', async (req, reply) => {

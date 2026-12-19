@@ -23,7 +23,6 @@
   },
   "order": {
     "orderedOn": "Bestellt am {date}",
-    "firstSeen": "Gesehen am {date}",
     "total": "Betrag",
     "noTotal": "Betrag unbekannt",
     "moreItems": "+{n} weitere",
@@ -44,7 +43,9 @@
     "mailFolder": "Ordner",
     "reasons": "Auffälligkeiten",
     "back": "Zurück zur Übersicht",
-    "notFound": "Diese Bestellung gibt es nicht."
+    "notFound": "Diese Bestellung gibt es nicht.",
+    "done": "Erledigt",
+    "mailDate": "E-Mail vom {date}"
   },
   "status": {
     "ordered": "Bestellt – noch nicht verschickt",
@@ -55,26 +56,30 @@
     "cancelled": "Storniert",
     "return_started": "Zurückgeschickt – Geld noch nicht zurück",
     "refunded": "Geld zurückerstattet",
-    "unknown": "Keine Bestellung dazu bekannt"
+    "unknown": "Keine Bestellung dazu bekannt",
+    "deliveredMail": "Zugestellt laut Versand-Mail"
   },
   "warning": {
     "suspicious": "Verdächtig – nicht bezahlen, erst prüfen",
     "disputed": "Passt nicht – bitte klären",
-    "orphan": "Bitte prüfen – keine Bestellung gefunden",
-    "overdue": "Lieferung überfällig",
+    "orphan": "Keine Bestellbestätigung gefunden",
+    "overdue": "Lieferung überfällig – ist es angekommen?",
     "refund_missing": "Geld noch nicht zurück"
   },
   "check": {
     "confirmQuestion": "Habe ich das bestellt?",
-    "ok": "Passt – habe ich bestellt",
-    "disputed": "Passt nicht",
+    "ok": "Ja",
+    "disputed": "Nein",
     "arrivedQuestion": "Ist es angekommen?",
-    "arrived": "Angekommen",
+    "arrived": "Ja",
     "notArrived": "Noch nicht angekommen",
     "arrivedPossibleFrom": "ab {date} möglich",
     "undoHint": "Nochmal tippen zum Zurücknehmen",
     "saved": "Gespeichert",
-    "error": "Das hat nicht geklappt. Bitte nochmal versuchen."
+    "error": "Das hat nicht geklappt. Bitte nochmal versuchen.",
+    "okLabel": "Ja – habe ich bestellt",
+    "disputedLabel": "Nein – passt nicht",
+    "arrivedLabel": "Ja – ist angekommen"
   },
   "category": {
     "order_confirmation": "Bestellung bestätigt",
@@ -137,5 +142,27 @@
     "footer": "Diese Nachricht wurde automatisch von what-i-ordered erstellt. Sie enthält absichtlich keine Links oder Anhänge aus der Original-E-Mail.",
     "linkRemoved": "[Link entfernt]",
     "unknown": "unbekannt"
+  },
+  "steps": {
+    "label": "Fortschritt",
+    "ordered": "Bestellt",
+    "shipped": "Unterwegs",
+    "delivered": "Zugestellt"
+  },
+  "section": {
+    "danger": "Achtung",
+    "dangerHint": "Hier stimmt etwas nicht. Bitte zuerst ansehen.",
+    "attention": "Bitte prüfen",
+    "attentionHint": "Kein Grund zur Sorge – nur kurz nachsehen.",
+    "confirm": "Noch zu bestätigen",
+    "confirmHint": "Habe ich das bestellt? Ist es angekommen?"
+  },
+  "banner": {
+    "danger": "Achtung – {n} × bitte zuerst ansehen",
+    "dangerText": "Bitte nichts bezahlen und keine Links in diesen E-Mails anklicken, bevor das geklärt ist.",
+    "show": "Ansehen"
+  },
+  "footer": {
+    "status": "Systemstatus"
   }
 }
