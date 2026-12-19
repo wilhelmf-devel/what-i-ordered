@@ -39,12 +39,8 @@ export async function processEmail(
     attachmentNames: mail.attachmentNames,
   };
 
-  let classifiedAs: Category | null = null;
-  let classifyReasons: string[] = [];
   if (!opts.skipClassify) {
     const c = await llm.classify({ ...headers, bodyStart: mail.text.slice(0, CLASSIFY_BODY_CHARS) });
-    classifiedAs = c.category;
-    classifyReasons = c.suspicious_reasons;
     if (c.category === 'irrelevant') {
       markProcessed(db, row.id, 'irrelevant', 'irrelevant', opts.now);
       return { status: 'irrelevant', category: 'irrelevant' };
@@ -53,14 +49,15 @@ export async function processEmail(
 
   const x = await llm.extract({ ...headers, body: mail.text, pdfs: mail.pdfs });
 
-  // Stage 2 may still decide a classified mail is irrelevant (e.g. advertising). Manual-folder mails are always kept.
-  if (x.category === 'irrelevant' && !opts.skipClassify && classifiedAs !== 'suspicious' && !x.is_suspicious) {
+  // Stage 2 sees the whole mail and has the final say, also about "suspicious"; stage 1 only routes.
+  // It may still decide a classified mail is irrelevant (e.g. advertising). Manual-folder mails are always kept.
+  if (x.category === 'irrelevant' && !opts.skipClassify && !x.is_suspicious) {
     markProcessed(db, row.id, 'irrelevant', 'irrelevant', opts.now);
     return { status: 'irrelevant', category: 'irrelevant' };
   }
   // A suspicious mail without any order anchor (order number, amount, tracking number) is not shown as an
   // order card: in practice these are dubious advertising mails, and an empty card only adds noise.
-  const suspicious = classifiedAs === 'suspicious' || x.category === 'suspicious' || x.is_suspicious;
+  const suspicious = x.category === 'suspicious' || x.is_suspicious;
   if (
     suspicious &&
     !opts.skipClassify &&
@@ -79,8 +76,6 @@ export async function processEmail(
       emailId: row.id,
       occurredAt: row.received_at,
       extraction,
-      classifiedAs,
-      classifySuspiciousReasons: classifyReasons,
       fallbackMerchantName: mail.fromName ?? mail.fromAddress ?? '?',
       fallbackMerchantDomain: domainKey(mail.fromAddress),
       now: opts.now,

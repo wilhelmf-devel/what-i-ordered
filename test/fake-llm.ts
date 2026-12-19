@@ -41,8 +41,11 @@ export class FakeLlm implements LlmProvider {
   extractCalls = 0;
   /** If set, returned for every mail instead of the subject-based fake. */
   override: ExtractResult | null = null;
+  /** If set, stage 1 returns this instead. */
+  classifyOverride: ClassifyResult | null = null;
   async classify(i: ClassifyInput): Promise<ClassifyResult> {
     this.classifyCalls++;
+    if (this.classifyOverride) return this.classifyOverride;
     const x = this.override ?? fakeExtraction(i.subject);
     return { category: x.category, confidence: 0.9, suspicious_reasons: x.suspicious_reasons };
   }

@@ -39,9 +39,6 @@ export interface MergeInput {
   /** ISO timestamp of the source mail. */
   occurredAt: string;
   extraction: ExtractResult;
-  /** Category from stage 1, if it ran (a "suspicious" verdict there also flags the event). */
-  classifiedAs?: Category | null;
-  classifySuspiciousReasons?: string[];
   /** Used when the LLM could not name the merchant. */
   fallbackMerchantName: string;
   fallbackMerchantDomain: string | null;
@@ -128,8 +125,9 @@ export function mergeExtraction(db: Db, input: MergeInput): MergeResult {
     const merchantName = x.merchant_name ?? input.fallbackMerchantName;
     const keys = merchantKeys(merchantName, x.merchant_domain ?? input.fallbackMerchantDomain);
     const category: Category = x.category;
-    const suspicious = x.is_suspicious || x.category === 'suspicious' || input.classifiedAs === 'suspicious';
-    const reasons = [...new Set([...x.suspicious_reasons, ...(input.classifySuspiciousReasons ?? [])])];
+    // Only stage 2 decides: it sees the whole mail; stage 1 only routes suspicious mails to it.
+    const suspicious = x.is_suspicious || x.category === 'suspicious';
+    const reasons = suspicious ? [...new Set(x.suspicious_reasons)] : [];
     const nrKey = orderNumberKey(x.order_number);
 
     let order = findOrder(db, x, keys);

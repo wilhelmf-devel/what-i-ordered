@@ -67,6 +67,18 @@ describe('pipeline processing (mocked LLM)', () => {
     expect(db.prepare('SELECT status, category FROM emails').get()).toEqual({ status: 'irrelevant', category: 'suspicious' });
   });
 
+  it('stage 2 has the final say on "suspicious": a stage-1 suspicion alone does not flag the order', async () => {
+    const db = memDb();
+    const llm = new FakeLlm();
+    llm.classifyOverride = { category: 'suspicious', confidence: 0.6, suspicious_reasons: ['unknown payment domain'] };
+    const r = await ingest(db, llm, '01-order-confirmation.eml');
+    expect(r.status).toBe('extracted');
+    const [o] = listOrders(db, view);
+    expect(o!.suspicious).toBe(0);
+    expect(o!.warnings).not.toContain('suspicious');
+    expect(getOrderEvents(db, o!.id)[0]!.suspicious_reasons).toEqual([]);
+  });
+
   it('a fake invoice becomes a suspicious orphan in the warnings', async () => {
     const db = memDb();
     const r = await ingest(db, new FakeLlm(), '05-fake-invoice.eml');

@@ -20,7 +20,8 @@ Important distinctions:
 - A spam tag added by a mail server (e.g. "***SPAM***" in the subject) is NOT a reason by itself. Judge the content: a real order confirmation with such a tag is still "order_confirmation".
 - An order confirmation that says payment is still pending or not yet confirmed (e.g. "keine Zahlungsbestätigung", "awaiting payment") is a normal "order_confirmation", not suspicious.
 - Reseller / payment platforms (e.g. Digistore24, PayPal, Klarna, Stripe) legitimately send mails on behalf of many shops; a different shop name inside the mail is normal there.
-- If an e-mail could be a real order mail but also shows clear phishing signals, choose "suspicious".
+- Dubious or health / diet products, poor grammar, pending payment, purchase on invoice, payment services (Klarna, PayPal, factoring) and platform checkout or support domains are NOT signs of fraud. Choose the matching order category for such mails; a second, more thorough step checks every order mail for fraud anyway.
+- Only choose "suspicious" if the start of the mail already shows clear fraud signals (fake invoice or payment demand, impersonated brand domain, threats, login or payment-data links, dangerous attachments).
 
 List concrete reasons in "suspicious_reasons" (empty array if none). "confidence" is a number between 0 and 1.
 

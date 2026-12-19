@@ -17,7 +17,16 @@ Rules:
 - "currency": ISO 4217 code, e.g. "EUR".
 - "expected_delivery_date": the expected delivery date (YYYY-MM-DD; for a range use the last day). null if unknown.
 - "tracking_number" / "carrier": if present.
-- "is_suspicious": true for fake invoices, payment demands that do not belong to a real order, phishing (sender domain does not match the claimed brand, urgency plus login/payment links, unusual attachments). NOT suspicious: advertising (even pushy or dubious), server spam tags like "***SPAM***" on their own, order confirmations with pending payment, mails from reseller / payment platforms (e.g. Digistore24) naming a different shop. Give concrete "suspicious_reasons".
+- "is_suspicious": true ONLY if THIS e-mail itself shows concrete signs of fraud or phishing: a fake invoice or payment demand / debit notice for something the recipient evidently did not order, a sender domain that clearly impersonates another brand (e.g. "amaz0n-rechnung.example"), urgency combined with links to log in or to enter payment or bank data, threats (account lock, collection, legal steps), or dangerous attachments (.zip, .html, .exe, .js, .iso). Give concrete "suspicious_reasons" in ${LANGUAGE_NAMES[language]}, each pointing to something visible in the e-mail.
+  These are NOT reasons, neither alone nor combined:
+  - dubious, overpriced or health / diet products, pushy marketing, upsell offers, poor grammar or odd formatting;
+  - spam tags added by a mail server (e.g. "***SPAM***");
+  - a payment that is still pending, purchase on invoice ("Kauf auf Rechnung"), payment via Klarna / PayPal / a factoring or payment service, or bank details of a payment service that differ from the shop's name;
+  - reseller / payment platforms (e.g. Digistore24, PayPal, Klarna, Stripe, Shopify) sending mails for a shop with another name, using their own checkout, support or country domains (e.g. .com / .ie / checkout-*.com);
+  - a Reply-To or support address at the same organisation as the sender;
+  - garbled carrier names, or advice to type a tracking number into the carrier's website by hand;
+  - that you cannot see the original order: you only see this one e-mail, never conclude anything from mails that are not shown to you.
+  A mail that addresses the recipient by name and lists a concrete order (items, prices, order number) is usually genuine, even if the shop is dubious.
 - Advertising or newsletters without a concrete order of the recipient: category "irrelevant".
 - "summary": ONE short, plain sentence in ${LANGUAGE_NAMES[language]} describing what this e-mail means for the recipient. Do not include any URLs or links.
 - Never invent data. Use null when a value is not in the e-mail.
