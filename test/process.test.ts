@@ -5,7 +5,7 @@ import { parseEmail } from '../src/mail/parse.js';
 import { getOrderEvents, listOrders } from '../src/pipeline/orders.js';
 import { markAttemptFailed, processEmail, type EmailRow } from '../src/pipeline/process.js';
 import { FakeLlm } from './fake-llm.js';
-import { memDb } from './helpers.js';
+import { extraction, memDb } from './helpers.js';
 
 const FIX = join(import.meta.dirname, 'fixtures');
 const now = new Date('2026-12-19T10:00:00Z');
@@ -48,6 +48,23 @@ describe('pipeline processing (mocked LLM)', () => {
     expect(o.tracking_number).toBe('00340434161234567890');
     expect(getOrderEvents(db, o.id).map((e) => e.category)).toEqual(['order_confirmation', 'shipping', 'delivery']);
     expect((db.prepare(`SELECT status FROM emails WHERE subject LIKE 'Nur heute%'`).get() as { status: string }).status).toBe('irrelevant');
+  });
+
+  it('a suspicious mail without order number, amount or tracking number creates no order card', async () => {
+    const db = memDb();
+    const llm = new FakeLlm();
+    llm.override = extraction({
+      category: 'suspicious',
+      order_number: null,
+      total_cents: null,
+      order_date: null,
+      is_suspicious: true,
+      suspicious_reasons: ['dubious advertising'],
+    });
+    const r = await ingest(db, llm, '04-newsletter.eml');
+    expect(r).toEqual({ status: 'irrelevant', category: 'suspicious' });
+    expect(listOrders(db, view)).toHaveLength(0);
+    expect(db.prepare('SELECT status, category FROM emails').get()).toEqual({ status: 'irrelevant', category: 'suspicious' });
   });
 
   it('a fake invoice becomes a suspicious orphan in the warnings', async () => {

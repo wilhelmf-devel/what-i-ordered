@@ -17,7 +17,8 @@ Rules:
 - "currency": ISO 4217 code, e.g. "EUR".
 - "expected_delivery_date": the expected delivery date (YYYY-MM-DD; for a range use the last day). null if unknown.
 - "tracking_number" / "carrier": if present.
-- "is_suspicious": true for fake invoices, payment demands that do not belong to a real order, phishing (sender domain does not match the claimed brand, urgency plus login/payment links, unusual attachments). Give concrete "suspicious_reasons".
+- "is_suspicious": true for fake invoices, payment demands that do not belong to a real order, phishing (sender domain does not match the claimed brand, urgency plus login/payment links, unusual attachments). NOT suspicious: advertising (even pushy or dubious), server spam tags like "***SPAM***" on their own, order confirmations with pending payment, mails from reseller / payment platforms (e.g. Digistore24) naming a different shop. Give concrete "suspicious_reasons".
+- Advertising or newsletters without a concrete order of the recipient: category "irrelevant".
 - "summary": ONE short, plain sentence in ${LANGUAGE_NAMES[language]} describing what this e-mail means for the recipient. Do not include any URLs or links.
 - Never invent data. Use null when a value is not in the e-mail.
 

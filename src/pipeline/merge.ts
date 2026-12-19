@@ -59,6 +59,17 @@ function itemsScore(items: { price_cents: number | null }[]): number {
   return items.length * 2 + items.filter((i) => i.price_cents !== null).length;
 }
 
+/**
+ * True for order numbers that are unlikely to collide between shops: at least 6 characters and
+ * containing both letters and digits (e.g. "ABC4XYZ9", "DE-2026N0000001"), or at least 10 digits.
+ * Short numeric ones like "3318" are common to many small shops and need the merchant to match.
+ */
+export function isDistinctiveOrderNumber(key: string): boolean {
+  const alnum = key.replace(/[^A-Z0-9]/g, '');
+  if (/^\d+$/.test(alnum)) return alnum.length >= 10;
+  return alnum.length >= 6 && /[A-Z]/.test(alnum) && /\d/.test(alnum);
+}
+
 function findOrder(db: Db, x: ExtractResult, keys: { merchantKey: string; nameKey: string }): OrderRow | undefined {
   const merchantClause = '(merchant_key = @mk OR merchant_name_key = @nk)';
   const params = { mk: keys.merchantKey, nk: keys.nameKey };
@@ -70,6 +81,18 @@ function findOrder(db: Db, x: ExtractResult, keys: { merchantKey: string; nameKe
       .prepare(`SELECT * FROM orders WHERE order_number_key = @nr AND ${merchantClause} ORDER BY id LIMIT 1`)
       .get({ ...params, nr: nrKey }) as OrderRow | undefined;
     if (hit) return hit;
+  }
+
+  // 1b. Same distinctive order number at a different merchant name, e.g. a reseller platform (Digistore24)
+  //     and the shop it sells for. Only an unambiguous hit with a compatible total counts.
+  if (nrKey && isDistinctiveOrderNumber(nrKey)) {
+    const hits = db
+      .prepare(
+        `SELECT * FROM orders WHERE order_number_key = @nr
+           AND (total_cents IS NULL OR @total IS NULL OR total_cents = @total)`,
+      )
+      .all({ nr: nrKey, total: x.total_cents }) as OrderRow[];
+    if (hits.length === 1) return hits[0];
   }
 
   // 2. Same merchant + same tracking number (shipping notices often lack order number and total)

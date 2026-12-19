@@ -49,6 +49,26 @@ describe('merge', () => {
     expect(orderCount()).toBe(2);
   });
 
+  it('reseller platform: same distinctive order number and total merge across merchant names', () => {
+    const shop = merge({ category: 'payment_receipt', merchant_name: 'Kleiner Shop', merchant_domain: 'kleiner-shop.example', order_number: 'ABC4XYZ9', total_cents: 29400 });
+    const platform = merge(
+      { category: 'shipping', merchant_name: 'Reseller GmbH', merchant_domain: 'reseller.example', order_number: 'abc4xyz9', total_cents: null, tracking_number: 'T1' },
+      '2026-12-02T10:00:00.000Z',
+    );
+    expect(platform.orderId).toBe(shop.orderId);
+    expect(orderCount()).toBe(1);
+    expect(order(shop.orderId).tracking_number).toBe('T1');
+  });
+
+  it('reseller match needs a distinctive number and a compatible total', () => {
+    merge({ order_number: '3318', merchant_domain: 'a.example', merchant_name: 'A' });
+    merge({ order_number: '3318', merchant_domain: 'b.example', merchant_name: 'B' });
+    expect(orderCount()).toBe(2);
+    merge({ order_number: 'ZX81AB', merchant_domain: 'c.example', merchant_name: 'C', total_cents: 1000 });
+    merge({ order_number: 'ZX81AB', merchant_domain: 'd.example', merchant_name: 'D', total_cents: 2000 });
+    expect(orderCount()).toBe(4);
+  });
+
   it('fallback match without order number: same merchant, ±3 days, same total', () => {
     const a = merge({ order_number: null, order_date: '2026-12-01' });
     const b = merge({ category: 'payment_receipt', order_number: null, order_date: '2026-12-03', merchant_domain: null });

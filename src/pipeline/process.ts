@@ -4,7 +4,7 @@ import { CLASSIFY_BODY_CHARS } from '../llm/client.js';
 import type { Category } from '../llm/schemas.js';
 import type { ParsedEmail } from '../mail/parse.js';
 import { mergeExtraction, type MergeResult } from './merge.js';
-import { domainKey } from './normalize.js';
+import { domainKey, orderNumberKey } from './normalize.js';
 
 export interface EmailRow {
   id: number;
@@ -57,6 +57,19 @@ export async function processEmail(
   if (x.category === 'irrelevant' && !opts.skipClassify && classifiedAs !== 'suspicious' && !x.is_suspicious) {
     markProcessed(db, row.id, 'irrelevant', 'irrelevant', opts.now);
     return { status: 'irrelevant', category: 'irrelevant' };
+  }
+  // A suspicious mail without any order anchor (order number, amount, tracking number) is not shown as an
+  // order card: in practice these are dubious advertising mails, and an empty card only adds noise.
+  const suspicious = classifiedAs === 'suspicious' || x.category === 'suspicious' || x.is_suspicious;
+  if (
+    suspicious &&
+    !opts.skipClassify &&
+    !orderNumberKey(x.order_number) &&
+    x.total_cents === null &&
+    !x.tracking_number
+  ) {
+    markProcessed(db, row.id, 'irrelevant', 'suspicious', opts.now);
+    return { status: 'irrelevant', category: 'suspicious' };
   }
   // A manual-folder mail that stage 2 calls irrelevant is stored as an invoice so it shows up for review.
   const extraction = x.category === 'irrelevant' ? { ...x, category: 'invoice' as const } : x;

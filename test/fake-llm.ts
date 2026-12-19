@@ -39,13 +39,15 @@ export function fakeExtraction(subject: string): ExtractResult {
 export class FakeLlm implements LlmProvider {
   classifyCalls = 0;
   extractCalls = 0;
+  /** If set, returned for every mail instead of the subject-based fake. */
+  override: ExtractResult | null = null;
   async classify(i: ClassifyInput): Promise<ClassifyResult> {
     this.classifyCalls++;
-    const x = fakeExtraction(i.subject);
+    const x = this.override ?? fakeExtraction(i.subject);
     return { category: x.category, confidence: 0.9, suspicious_reasons: x.suspicious_reasons };
   }
   async extract(i: ExtractInput): Promise<ExtractResult> {
     this.extractCalls++;
-    return fakeExtraction(i.subject);
+    return this.override ?? fakeExtraction(i.subject);
   }
 }
