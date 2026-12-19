@@ -1,0 +1,13 @@
+From: Beispiel Shop <versand@beispiel-shop.example>
+To: erika@example.org
+Subject: Zugestellt: Bestellung 100-4711
+Date: Thu, 17 Dec 2026 12:30:00 +0100
+Message-ID: <delivered-4711@beispiel-shop.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hallo Erika,
+
+Ihr Paket zur Bestellung 100-4711 wurde heute zugestellt.
+
+Ihr Beispiel Shop Team

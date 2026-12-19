@@ -1,0 +1,21 @@
+From: Beispiel Shop <bestellung@beispiel-shop.example>
+To: Erika Musterfrau <erika@example.org>
+Subject: Ihre Bestellung Nr. 100-4711 bei Beispiel Shop
+Date: Mon, 14 Dec 2026 10:15:00 +0100
+Message-ID: <order-4711@beispiel-shop.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body>
+<p>Hallo Erika Musterfrau,</p>
+<p>vielen Dank für Ihre Bestellung vom 14.12.2026.</p>
+<p><b>Bestellnummer: #100-4711</b></p>
+<table>
+<tr><td>1 x Wasserkocher Edelstahl 1,7 l</td><td>29,99 €</td></tr>
+<tr><td>2 x Teetassen Porzellan</td><td>9,50 €</td></tr>
+</table>
+<p>Gesamtsumme: 48,99 € (inkl. MwSt.)</p>
+<p>Zahlungsart: PayPal</p>
+<p>Voraussichtliche Lieferung: 17.12.2026 – 18.12.2026</p>
+<p><a href="https://beispiel-shop.example/konto">Zu Ihrem Kundenkonto</a></p>
+</body></html>

@@ -1,0 +1,19 @@
+node_modules/
+dist/
+coverage/
+data/
+secrets/
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.log
+.DS_Store
+# real mails never belong into the repo; only anonymized fixtures in test/fixtures/
+*.eml
+!test/fixtures/*.eml
+
+# internal project brief, kept locally only
+what-i-ordered-spec.md

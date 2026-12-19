@@ -1,0 +1,21 @@
+<% layout('layout') %>
+<nav class="tabs" aria-label="<%= it.t('app.title') %>">
+<% for (const tab of it.tabs) { %>
+  <a class="tab<%= tab === 'warnings' && it.counts.warnings > 0 ? ' tab-warn' : '' %>" href="/?tab=<%= tab %>" <%~ tab === it.tab ? 'aria-current="page"' : '' %>>
+    <%= tab === 'warnings' && it.counts.warnings > 0 ? '⚠ ' : '' %><%= it.t('tabs.' + tab) %> <span class="count">(<%= it.counts[tab] %>)</span>
+  </a>
+<% } %>
+</nav>
+
+<% if (it.orders.length === 0) { %>
+  <p class="empty"><span aria-hidden="true"><%= it.tab === 'all' ? '📭' : '✅' %></span> <%= it.t('empty.' + it.tab) %></p>
+<% } else if (it.tab === 'all') { %>
+  <% for (const g of it.groups) { %>
+  <section class="month">
+    <h2 class="month-title"><%= g.label %></h2>
+    <% for (const order of g.orders) { %><%~ include('card', { ...it, order, detail: false }) %><% } %>
+  </section>
+  <% } %>
+<% } else { %>
+  <% for (const order of it.orders) { %><%~ include('card', { ...it, order, detail: false }) %><% } %>
+<% } %>

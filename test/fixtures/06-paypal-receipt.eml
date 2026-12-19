@@ -1,0 +1,15 @@
+From: PayPal <service@paypal.example>
+To: erika@example.org
+Subject: Ihre Zahlung an Strickwaren Kleinmann
+Date: Sat, 12 Dec 2026 18:20:00 +0100
+Message-ID: <pp-receipt-77AB@paypal.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hallo Erika Musterfrau,
+
+Sie haben eine Zahlung über 64,00 EUR an Strickwaren Kleinmann (strickwaren-kleinmann.example) gesendet.
+Transaktionscode: 7XY12345AB678901C
+Rechnungsnummer des Händlers: SK-2026-118
+
+Artikel: Wollschal handgestrickt, Menge 1, 64,00 EUR

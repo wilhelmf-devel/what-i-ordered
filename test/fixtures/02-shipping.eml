@@ -1,0 +1,16 @@
+From: Beispiel Shop <versand@beispiel-shop.example>
+To: erika@example.org
+Subject: Ihre Bestellung 100-4711 wurde versandt
+Date: Tue, 15 Dec 2026 16:02:00 +0100
+Message-ID: <ship-4711@beispiel-shop.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hallo Erika,
+
+gute Nachrichten: Ihre Bestellung 100-4711 ist unterwegs.
+Versanddienstleister: DHL
+Sendungsnummer: 00340434161234567890
+Voraussichtliche Zustellung: 17.12.2026
+
+Ihr Beispiel Shop Team

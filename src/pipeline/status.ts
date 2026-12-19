@@ -1,0 +1,107 @@
+import type { Category } from '../llm/schemas.js';
+import { addDays } from '../util/dates.js';
+
+export const ORDER_STATUSES = ['ordered', 'shipped', 'delivered', 'cancelled', 'return_started', 'refunded'] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+const STATUS_BY_CATEGORY: Partial<Record<Category, OrderStatus>> = {
+  order_confirmation: 'ordered',
+  shipping: 'shipped',
+  delivery: 'delivered',
+  cancellation: 'cancelled',
+  return: 'return_started',
+  refund: 'refunded',
+};
+
+export interface StatusEvent {
+  category: string;
+  occurred_at: string;
+}
+
+/**
+ * Status = the status of the latest status-relevant event (invoices, receipts and suspicious
+ * mails do not move the status). A user "arrived" tick counts as delivered.
+ */
+export function deriveStatus(events: StatusEvent[], userArrived: boolean): OrderStatus {
+  let status: OrderStatus = 'ordered';
+  let latest = '';
+  for (const e of events) {
+    const s = STATUS_BY_CATEGORY[e.category as Category];
+    if (s && e.occurred_at >= latest) {
+      status = s;
+      latest = e.occurred_at;
+    }
+  }
+  if (userArrived && (status === 'ordered' || status === 'shipped')) return 'delivered';
+  return status;
+}
+
+export const WARNINGS = ['suspicious', 'disputed', 'orphan', 'overdue', 'refund_missing'] as const;
+export type Warning = (typeof WARNINGS)[number];
+
+export interface WarningInput {
+  status: string;
+  suspicious: number | boolean;
+  orphan: number | boolean;
+  user_confirmed: string | null;
+  user_arrived: number | boolean;
+  order_date: string | null;
+  expected_delivery_date: string | null;
+  /** Date (YYYY-MM-DD) the order was first seen; used when order_date is unknown. */
+  created_date: string;
+  /** Date (YYYY-MM-DD) of the latest return event, if any. */
+  return_started_date: string | null;
+}
+
+export interface WarningSettings {
+  today: string;
+  deliveryOverdueDays: number;
+  returnRefundWarnDays: number;
+}
+
+export function computeWarnings(o: WarningInput, s: WarningSettings): Warning[] {
+  const w: Warning[] = [];
+  if (o.suspicious) w.push('suspicious');
+  if (o.user_confirmed === 'disputed') w.push('disputed');
+  if (o.orphan) w.push('orphan');
+
+  const notDelivered = (o.status === 'ordered' || o.status === 'shipped') && !o.user_arrived;
+  if (notDelivered && !o.suspicious && o.user_confirmed !== 'disputed') {
+    const due = o.expected_delivery_date
+      ? addDays(o.expected_delivery_date, 3)
+      : addDays(o.order_date ?? o.created_date, s.deliveryOverdueDays);
+    if (s.today > due) w.push('overdue');
+  }
+
+  if (o.status === 'return_started') {
+    const since = o.return_started_date ?? o.created_date;
+    if (s.today > addDays(since, s.returnRefundWarnDays)) w.push('refund_missing');
+  }
+  return w;
+}
+
+export interface ArrivalGate {
+  enabled: boolean;
+  /** Date from which the control becomes enabled (YYYY-MM-DD), when gated. */
+  from: string | null;
+}
+
+/**
+ * The "arrived" control is enabled once a shipping/delivery event exists, or the expected
+ * delivery date (or order date + 2 days) is reached. Always enabled when already ticked.
+ */
+export function arrivalGate(
+  o: {
+    user_arrived: number | boolean;
+    expected_delivery_date: string | null;
+    order_date: string | null;
+    created_date: string;
+    has_shipping_event: number | boolean;
+  },
+  today: string,
+  gatingEnabled: boolean,
+): ArrivalGate {
+  if (!gatingEnabled || o.user_arrived || o.has_shipping_event) return { enabled: true, from: null };
+  const from = o.expected_delivery_date ?? addDays(o.order_date ?? o.created_date, 2);
+  return today >= from ? { enabled: true, from: null } : { enabled: false, from };
+}

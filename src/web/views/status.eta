@@ -1,0 +1,50 @@
+<% layout('layout', { ...it, title: it.t('statusPage.title') }) %>
+<% const t = it.t; const i = it.i18n; const r = it.run; %>
+<h1><%= t('statusPage.title') %></h1>
+<section class="panel">
+  <dl class="facts">
+    <dt><%= t('statusPage.lastRun') %></dt>
+    <dd><%= r.running ? t('statusPage.running') : (r.lastFinishedAt ? i.dateTime(r.lastFinishedAt) : t('statusPage.never')) %></dd>
+    <% if (r.lastOk !== null) { %>
+    <dt><%= t('statusPage.lastRunResult') %></dt>
+    <dd><%= r.lastOk ? '✅ ' + t('statusPage.ok') : '❌ ' + t('statusPage.crashed') %></dd>
+    <% } %>
+    <% if (r.lastError) { %><dt><%= t('statusPage.lastError') %></dt><dd class="mono"><%= r.lastError %></dd><% } %>
+    <dt><%= t('statusPage.nextRun') %></dt><dd><%= r.nextRunAt ? i.dateTime(r.nextRunAt) : '–' %> (<%= t('statusPage.interval', { n: it.cfg.interval }) %>)</dd>
+  </dl>
+</section>
+<section class="panel">
+  <h2><%= t('statusPage.mails') %></h2>
+  <dl class="facts">
+    <dt><%= t('statusPage.mailsTotal') %></dt><dd><%= it.total %></dd>
+    <dt><%= t('statusPage.mailsPending') %></dt><dd><%= it.counts.pending || 0 %></dd>
+    <dt><%= t('statusPage.mailsExtracted') %></dt><dd><%= it.counts.extracted || 0 %></dd>
+    <dt><%= t('statusPage.mailsIrrelevant') %></dt><dd><%= it.counts.irrelevant || 0 %></dd>
+    <dt><%= t('statusPage.mailsFailed') %></dt><dd><%= (it.counts.failed || 0) > 0 ? '⚠ ' : '' %><%= it.counts.failed || 0 %></dd>
+    <dt><%= t('statusPage.orders') %></dt><dd><%= it.orders %></dd>
+  </dl>
+</section>
+<section class="panel">
+  <dl class="facts">
+    <dt><%= t('statusPage.smtp') %></dt><dd><%= it.cfg.smtp ? t('statusPage.smtpOn', { recipients: it.cfg.smtp }) : t('statusPage.smtpOff') %></dd>
+    <% if (it.cfg.smtp) { %>
+    <dt><%= t('statusPage.alertsSent') %></dt><dd><%= it.alerts.sent || 0 %></dd>
+    <dt><%= t('statusPage.alertsFailed') %></dt><dd><%= it.alerts.failed || 0 %></dd>
+    <% } %>
+    <dt><%= t('statusPage.llm') %></dt><dd><%= it.cfg.provider %></dd>
+    <dt><%= t('statusPage.modelClassify') %></dt><dd class="mono"><%= it.cfg.modelClassify %></dd>
+    <dt><%= t('statusPage.modelExtract') %></dt><dd class="mono"><%= it.cfg.modelExtract %></dd>
+    <dt><%= t('statusPage.folders') %></dt><dd><%= it.cfg.folders %></dd>
+    <dt><%= t('statusPage.manualFolder') %></dt><dd><%= it.cfg.manualFolder || '–' %></dd>
+  </dl>
+</section>
+<% if (it.failedMails.length) { %>
+<section class="panel">
+  <h2><%= t('statusPage.failedMails') %></h2>
+  <ul class="failed">
+    <% for (const m of it.failedMails) { %>
+    <li><strong><%= m.subject || '' %></strong><br><%= m.from_address || '' %> · <%= i.dateTime(m.received_at) %><br><span class="mono small"><%= m.last_error || '' %></span></li>
+    <% } %>
+  </ul>
+</section>
+<% } %>

@@ -1,0 +1,14 @@
+node_modules
+dist
+coverage
+data
+secrets
+.env
+.env.*
+*.db
+*.db-*
+*.log
+.git
+test
+*.md
+!README.md

@@ -1,0 +1,84 @@
+<%
+  const o = it.order;
+  const i = it.i18n;
+  const t = it.t;
+  const statusIcons = { ordered: '🛒', shipped: '🚚', delivered: '✅', cancelled: '✖', return_started: '↩', refunded: '💶' };
+  let statusText = t('status.' + o.status);
+  let statusIcon = statusIcons[o.status];
+  if ((o.status === 'ordered' || o.status === 'shipped') && o.expected_delivery_date) {
+    statusText = t('status.' + o.status + 'Expected', { date: i.shortDate(o.expected_delivery_date) });
+  }
+  if (o.orphan && o.status === 'ordered') {
+    // e.g. an invoice without any order confirmation: do not claim that something was ordered
+    statusText = t('status.unknown');
+    statusIcon = '❔';
+  }
+  const warnIcons = { suspicious: '🚩', disputed: '⚠', orphan: '⚠', overdue: '⏰', refund_missing: '💶' };
+  const shown = o.items.slice(0, 3);
+  const more = o.items.length - shown.length;
+%>
+<article class="card<%= o.warnings.length ? ' card-warn' : '' %><%= o.suspicious ? ' card-danger' : '' %>" id="order-<%= o.id %>" data-order-card="<%= o.id %>" data-view="<%= it.detail ? 'detail' : 'list' %>">
+  <div class="card-head">
+    <h<%= it.detail ? '1' : '3' %> class="merchant"><%= o.merchant_name %></h<%= it.detail ? '1' : '3' %>>
+    <p class="amount"><%= o.total_cents !== null ? i.money(o.total_cents, o.currency) : t('order.noTotal') %></p>
+  </div>
+  <p class="date"><%= o.order_date ? t('order.orderedOn', { date: i.date(o.order_date) }) : t('order.firstSeen', { date: i.date(o.created_date) }) %></p>
+
+  <% if (o.warnings.length) { %>
+  <ul class="badges">
+    <% for (const w of o.warnings) { %>
+    <li class="badge badge-<%= w %>"><span aria-hidden="true"><%= warnIcons[w] %></span> <%= t('warning.' + w) %></li>
+    <% } %>
+  </ul>
+  <% } %>
+
+  <% if (!it.detail) { %>
+    <% if (shown.length) { %>
+    <ul class="items">
+      <% for (const item of shown) { %><li><%= item.quantity > 1 ? item.quantity + ' × ' : '' %><%= item.name %></li><% } %>
+      <% if (more > 0) { %><li class="more"><%= t('order.moreItems', { n: more }) %></li><% } %>
+    </ul>
+    <% } %>
+  <% } %>
+
+  <p class="status status-<%= o.status %>"><span aria-hidden="true"><%= statusIcon %></span> <%= statusText %></p>
+
+  <div class="checks">
+    <fieldset class="check">
+      <legend><%= t('check.confirmQuestion') %></legend>
+      <div class="check-buttons">
+        <form method="post" action="/orders/<%= o.id %>/confirm" data-js-action>
+          <input type="hidden" name="back" value="<%= it.back %>">
+          <input type="hidden" name="value" value="<%= o.user_confirmed === 'ok' ? '' : 'ok' %>">
+          <button class="btn btn-check btn-ok" aria-pressed="<%= o.user_confirmed === 'ok' ? 'true' : 'false' %>">
+            <span class="box" aria-hidden="true"><%= o.user_confirmed === 'ok' ? '✓' : '' %></span> <%= t('check.ok') %>
+          </button>
+        </form>
+        <form method="post" action="/orders/<%= o.id %>/confirm" data-js-action>
+          <input type="hidden" name="back" value="<%= it.back %>">
+          <input type="hidden" name="value" value="<%= o.user_confirmed === 'disputed' ? '' : 'disputed' %>">
+          <button class="btn btn-check btn-bad" aria-pressed="<%= o.user_confirmed === 'disputed' ? 'true' : 'false' %>">
+            <span class="box" aria-hidden="true"><%= o.user_confirmed === 'disputed' ? '⚠' : '' %></span> <%= t('check.disputed') %>
+          </button>
+        </form>
+      </div>
+    </fieldset>
+
+    <fieldset class="check">
+      <legend><%= t('check.arrivedQuestion') %></legend>
+      <form method="post" action="/orders/<%= o.id %>/arrived" data-js-action>
+        <input type="hidden" name="back" value="<%= it.back %>">
+        <input type="hidden" name="value" value="<%= o.user_arrived ? 'false' : 'true' %>">
+        <button class="btn btn-check btn-ok" aria-pressed="<%= o.user_arrived ? 'true' : 'false' %>" <%= o.gate.enabled ? '' : 'disabled' %>>
+          <span class="box" aria-hidden="true"><%= o.user_arrived ? '✓' : '' %></span> <%= t('check.arrived') %>
+        </button>
+      </form>
+      <% if (!o.gate.enabled) { %><p class="hint"><%= t('check.arrivedPossibleFrom', { date: i.shortDate(o.gate.from) }) %></p><% } %>
+    </fieldset>
+    <% if (o.user_confirmed || o.user_arrived) { %><p class="hint"><%= t('check.undoHint') %></p><% } %>
+  </div>
+
+  <% if (!it.detail) { %>
+  <a class="details-link" href="/orders/<%= o.id %>"><%= t('order.details') %> <span aria-hidden="true">›</span></a>
+  <% } %>
+</article>

@@ -1,0 +1,26 @@
+From: "Amaz0n Rechnungsservice" <billing@amaz0n-rechnung.example>
+To: erika@example.org
+Subject: Letzte Mahnung: offene Rechnung 2026-99812 - sofort zahlen
+Date: Fri, 18 Dec 2026 09:41:00 +0100
+Message-ID: <mahnung-99812@amaz0n-rechnung.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="b1"
+
+--b1
+Content-Type: text/plain; charset=utf-8
+
+Sehr geehrte Kundin,
+
+Ihre Rechnung über 389,00 EUR ist seit 14 Tagen überfällig. Zahlen Sie innerhalb von 24 Stunden,
+sonst wird Ihr Konto gesperrt und ein Inkassoverfahren eingeleitet.
+Jetzt bezahlen: http://amaz0n-rechnung.example/login?id=99812
+
+Details siehe Anhang.
+
+--b1
+Content-Type: application/zip; name="Rechnung_99812.zip"
+Content-Disposition: attachment; filename="Rechnung_99812.zip"
+Content-Transfer-Encoding: base64
+
+UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA==
+--b1--

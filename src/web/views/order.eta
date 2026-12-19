@@ -1,0 +1,53 @@
+<% layout('layout', { ...it, title: it.order.merchant_name }) %>
+<% const o = it.order; const i = it.i18n; const t = it.t; %>
+<p><a class="back-link" href="/"><span aria-hidden="true">‹</span> <%= t('order.back') %></a></p>
+
+<%~ include('card', { ...it, detail: true }) %>
+
+<section class="panel">
+  <dl class="facts">
+    <% if (o.order_number) { %><dt><%= t('order.orderNumber') %></dt><dd><%= o.order_number %></dd><% } %>
+    <% if (o.order_date) { %><dt><%= t('order.orderedOn', { date: '' }).trim() %></dt><dd><%= i.date(o.order_date) %></dd><% } %>
+    <% if (o.total_cents !== null) { %><dt><%= t('order.total') %></dt><dd><%= i.money(o.total_cents, o.currency) %></dd><% } %>
+    <% if (o.payment_method) { %><dt><%= t('order.paymentMethod') %></dt><dd><%= o.payment_method %></dd><% } %>
+    <% if (o.expected_delivery_date) { %><dt><%= t('order.expected') %></dt><dd><%= i.date(o.expected_delivery_date) %></dd><% } %>
+    <% if (o.carrier) { %><dt><%= t('order.carrier') %></dt><dd><%= o.carrier %></dd><% } %>
+    <% if (o.tracking_number) { %><dt><%= t('order.tracking') %></dt><dd class="mono"><%= o.tracking_number %></dd><% } %>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2><%= t('order.items') %></h2>
+  <% if (o.items.length) { %>
+  <ul class="items items-full">
+    <% for (const item of o.items) { %>
+    <li><span><%= item.quantity > 1 ? item.quantity + ' × ' : '' %><%= item.name %></span><% if (item.price_cents !== null) { %> <span class="price"><%= i.money(item.price_cents, o.currency) %></span><% } %></li>
+    <% } %>
+  </ul>
+  <% } else { %><p><%= t('order.noItems') %></p><% } %>
+</section>
+
+<section class="panel">
+  <h2><%= t('order.timeline') %></h2>
+  <ol class="timeline">
+    <% for (const e of it.events) { %>
+    <li class="event<%= e.suspicious ? ' event-danger' : '' %>">
+      <p class="event-head"><strong><%= e.suspicious ? '🚩 ' : '' %><%= t('category.' + e.category) %></strong> · <%= i.date(e.occurred_at) %></p>
+      <% if (e.summary) { %><p><%= e.summary %></p><% } %>
+      <% if (e.suspicious_reasons.length) { %>
+      <p class="reasons-title"><%= t('order.reasons') %>:</p>
+      <ul class="reasons"><% for (const r of e.suspicious_reasons) { %><li><%= r %></li><% } %></ul>
+      <% } %>
+      <details class="mailref">
+        <summary><%= t('order.mail') %></summary>
+        <dl>
+          <dt><%= t('order.mailFrom') %></dt><dd><%= e.email.from_name ? e.email.from_name + ' ' : '' %>&lt;<%= e.email.from_address || '?' %>&gt;</dd>
+          <dt><%= t('order.mailSubject') %></dt><dd><%= e.email.subject || '' %></dd>
+          <dt><%= t('order.mailFolder') %></dt><dd><%= e.email.folder %> · <%= i.dateTime(e.email.received_at) %></dd>
+        </dl>
+        <% if (e.webmail) { %><a class="btn btn-link" href="<%= e.webmail %>" target="_blank" rel="noopener noreferrer"><%= t('order.openMail') %></a><% } %>
+      </details>
+    </li>
+    <% } %>
+  </ol>
+</section>

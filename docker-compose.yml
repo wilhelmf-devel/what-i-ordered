@@ -1,0 +1,20 @@
+services:
+  what-i-ordered:
+    build: .
+    image: what-i-ordered:latest
+    container_name: what-i-ordered
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8080:8080"          # home network only — do not expose to the internet
+    volumes:
+      - ./data:/data
+    stop_grace_period: 30s
+    # secrets example (then set IMAP_PASSWORD_FILE=/run/secrets/imap_password etc. in .env):
+    # secrets: [imap_password, llm_api_key]
+
+# secrets:
+#   imap_password:
+#     file: ./secrets/imap_password
+#   llm_api_key:
+#     file: ./secrets/llm_api_key
