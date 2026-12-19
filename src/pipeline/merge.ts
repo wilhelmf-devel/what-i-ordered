@@ -7,6 +7,8 @@ import { deriveStatus, type StatusEvent } from './status.js';
 /** Categories that prove an order was actually placed (an order without one is an "orphan"). */
 const ORDER_PROOF: ReadonlySet<Category> = new Set(['order_confirmation', 'payment_receipt']);
 /** Categories whose amount is the order total (refund/return amounts may be partial). */
+/** Mails of one order without any number that arrive this close together are merged. */
+const SAME_BURST_MS = 60 * 60 * 1000;
 const TOTAL_SOURCES: ReadonlySet<Category> = new Set(['order_confirmation', 'invoice', 'payment_receipt']);
 
 export interface OrderRow {
@@ -56,6 +58,11 @@ function itemsScore(items: { price_cents: number | null }[]): number {
   return items.length * 2 + items.filter((i) => i.price_cents !== null).length;
 }
 
+/** Order number as shown to the user: trimmed, without a leading "#". */
+function displayOrderNumber(nr: string | null): string | null {
+  return nr ? nr.trim().replace(/^#+\s*/, '') : null;
+}
+
 /**
  * True for order numbers that are unlikely to collide between shops: at least 6 characters and
  * containing both letters and digits (e.g. "ABC4XYZ9", "DE-2026N0000001"), or at least 10 digits.
@@ -67,7 +74,12 @@ export function isDistinctiveOrderNumber(key: string): boolean {
   return alnum.length >= 6 && /[A-Z]/.test(alnum) && /\d/.test(alnum);
 }
 
-function findOrder(db: Db, x: ExtractResult, keys: { merchantKey: string; nameKey: string }): OrderRow | undefined {
+function findOrder(
+  db: Db,
+  x: ExtractResult,
+  keys: { merchantKey: string; nameKey: string },
+  occurredAt: string,
+): OrderRow | undefined {
   const merchantClause = '(merchant_key = @mk OR merchant_name_key = @nk)';
   const params = { mk: keys.merchantKey, nk: keys.nameKey };
 
@@ -111,6 +123,30 @@ function findOrder(db: Db, x: ExtractResult, keys: { merchantKey: string; nameKe
       .all({ ...params, total: x.total_cents, from: addDays(x.order_date, -3), to: addDays(x.order_date, 3) }) as OrderRow[];
     if (hits.length === 1) return hits[0];
   }
+
+  // 4. Some shops send two mails within minutes for one order (e.g. a plain and a styled confirmation),
+  //    neither with an order number. Same merchant, no order or tracking number on either side,
+  //    a mail of that order within 60 minutes and no contradicting total or order date.
+  if (!nrKey && !x.tracking_number) {
+    const t = new Date(occurredAt).getTime();
+    const hits = db
+      .prepare(
+        `SELECT DISTINCT o.* FROM orders o JOIN order_events ev ON ev.order_id = o.id
+          WHERE (o.merchant_key = @mk OR o.merchant_name_key = @nk)
+            AND o.order_number_key IS NULL AND o.tracking_number IS NULL
+            AND (o.total_cents IS NULL OR @total IS NULL OR o.total_cents = @total)
+            AND (o.order_date IS NULL OR @od IS NULL OR o.order_date = @od)
+            AND ev.occurred_at BETWEEN @from AND @to`,
+      )
+      .all({
+        ...params,
+        total: x.total_cents,
+        od: x.order_date,
+        from: new Date(t - SAME_BURST_MS).toISOString(),
+        to: new Date(t + SAME_BURST_MS).toISOString(),
+      }) as OrderRow[];
+    if (hits.length === 1) return hits[0];
+  }
   return undefined;
 }
 
@@ -130,7 +166,7 @@ export function mergeExtraction(db: Db, input: MergeInput): MergeResult {
     const reasons = suspicious ? [...new Set(x.suspicious_reasons)] : [];
     const nrKey = orderNumberKey(x.order_number);
 
-    let order = findOrder(db, x, keys);
+    let order = findOrder(db, x, keys, input.occurredAt);
     let created = false;
 
     if (!order) {
@@ -147,7 +183,7 @@ export function mergeExtraction(db: Db, input: MergeInput): MergeResult {
           merchant_name: merchantName,
           merchant_key: keys.merchantKey,
           merchant_name_key: keys.nameKey,
-          order_number: nrKey ? x.order_number : null,
+          order_number: nrKey ? displayOrderNumber(x.order_number) : null,
           order_number_key: nrKey,
           order_date: x.order_date,
           total_cents: x.total_cents,
@@ -170,7 +206,7 @@ export function mergeExtraction(db: Db, input: MergeInput): MergeResult {
           .prepare('SELECT 1 FROM orders WHERE merchant_key = ? AND order_number_key = ? AND id != ?')
           .get(order.merchant_key, nrKey, order.id);
         if (!clash) {
-          upd.order_number = x.order_number;
+          upd.order_number = displayOrderNumber(x.order_number);
           upd.order_number_key = nrKey;
         }
       }

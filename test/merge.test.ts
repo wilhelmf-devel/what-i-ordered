@@ -69,6 +69,17 @@ describe('merge', () => {
     expect(orderCount()).toBe(4);
   });
 
+  it('merges two number-less mails of one merchant that arrive within 60 minutes', () => {
+    const none = { order_number: null, total_cents: null, order_date: null, tracking_number: null };
+    const a = merge(none, '2026-12-01T10:00:00.000Z');
+    const b = merge(none, '2026-12-01T10:05:00.000Z');
+    expect(b.orderId).toBe(a.orderId);
+    const later = merge(none, '2026-12-01T12:00:00.000Z');
+    expect(later.orderId).not.toBe(a.orderId);
+    const other = merge({ ...none, merchant_name: 'Anderer Laden', merchant_domain: 'anderer-laden.example' }, '2026-12-01T10:06:00.000Z');
+    expect(other.orderId).not.toBe(a.orderId);
+  });
+
   it('fallback match without order number: same merchant, ±3 days, same total', () => {
     const a = merge({ order_number: null, order_date: '2026-12-01' });
     const b = merge({ category: 'payment_receipt', order_number: null, order_date: '2026-12-03', merchant_domain: null });
