@@ -34,7 +34,28 @@ This project deliberately does **not** do the following:
 
 ## ⚠ Privacy note
 
-**Mail contents are sent to the configured LLM provider.** That covers sender, subject, the start of the body for classification, and the full text plus PDF attachments of order-related mails for extraction. If that is not acceptable, use `LLM_PROVIDER=ollama` with a model running on your own hardware: then no mail content leaves your network.
+**Mail contents are sent to the configured LLM provider.** If that is not acceptable, use `LLM_PROVIDER=ollama` with a model running on your own hardware: then no mail content leaves your network.
+
+### What the LLM sees
+
+**Stage 1 (classify) — every new mail in `IMAP_FOLDERS`:**
+- sender name and address, `Reply-To`, date and subject;
+- the file names of attachments (not their content);
+- the first 800 characters of the body.
+
+**Stage 2 (extract) — only mails that stage 1 considers order-related or suspicious, and every mail in the manual folder.** Mails classified as irrelevant stop after stage 1.
+- the same header fields as above;
+- the full body text, cut off after 30,000 characters;
+- up to 3 PDF attachments of up to 5 MB each. Gemini, OpenAI and Anthropic get the PDF file itself. For `ollama` and other OpenAI-compatible endpoints only the text extracted from the PDF is sent.
+
+**Never sent:**
+- IMAP, SMTP and API credentials;
+- the recipient addresses (`To`, `Cc`) of the mail header;
+- attachments other than PDFs (only their file names);
+- images and the targets of links. The HTML part is converted to plain text first. If a mail has no usable HTML part, its plain-text part is used as is, and any URLs written in it stay in the text.
+- your clicks in the web UI and the order database.
+
+Keep in mind that order mails usually contain your name, delivery address and the items you bought in the body text. These are part of what stage 2 sends.
 
 ## ⚠ Security note
 
