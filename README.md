@@ -2,9 +2,9 @@
 
 **A clear, large-print overview of everything you ordered online, built automatically from your mailbox.**
 
-`what-i-ordered` is a small self-hosted Docker app. It reads one IMAP mailbox and uses an LLM to spot order confirmations, shipping notices, invoices, returns and refunds. It merges all mails that belong to one order into **one** record and shows them in a touch-friendly web page with big text. There you (or a relative helping you) can confirm "yes, I ordered this" and "yes, it arrived". Suspicious mails such as fake invoices or phishing are flagged, and an alert e-mail can be sent.
+`what-i-ordered` is a small self-hosted Docker app. It reads one IMAP mailbox and uses an LLM to spot order confirmations, shipping notices, invoices, returns and refunds. It merges all mails that belong to one order into **one** record and shows them in a touch-friendly web page with big text. There you can confirm "yes, I ordered this" and "yes, it arrived". Suspicious mails such as fake invoices or phishing are flagged, and an alert e-mail can be sent.
 
-It is made for people who order online but find it hard to keep track: older users, people with poor eyesight, and the family members who help them. It runs in your home network, without accounts or passwords.
+It is made for anyone who orders online and wants to keep track, and it is designed to stay easy to use for people who find that hard, for example older users or people with poor eyesight. It runs in your home network, without accounts or passwords.
 
 ## Screenshots
 
@@ -213,6 +213,10 @@ test/                vitest; fixtures/ with anonymized sample mails (.eml)
 ```
 
 Tests use anonymized fixture mails and a mocked LLM; they never call a real provider.
+
+## Specification
+
+The project was built from the implementation brief in [`what-i-ordered-spec.md`](what-i-ordered-spec.md). It describes goals, architecture, data model, UI rules and acceptance criteria, and is a good starting point if you want to rebuild or extend the app.
 
 ## Contributing
 

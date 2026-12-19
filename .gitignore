@@ -15,5 +15,3 @@ secrets/
 *.eml
 !test/fixtures/*.eml
 
-# internal project brief, kept locally only
-what-i-ordered-spec.md
