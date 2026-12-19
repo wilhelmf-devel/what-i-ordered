@@ -76,6 +76,7 @@ const EnvSchema = z
     LLM_MODEL_CLASSIFY: str(),
     LLM_MODEL_EXTRACT: str(),
     LLM_MAX_CALLS_PER_RUN: int(200, 1),
+    LLM_REQUESTS_PER_MINUTE: int(0, 0, 100_000),
 
     SMTP_HOST: str(),
     SMTP_PORT: int(465, 1, 65535),
@@ -146,6 +147,8 @@ export interface Config {
     modelClassify: string;
     modelExtract: string;
     maxCallsPerRun: number;
+    /** 0 = no pacing. */
+    requestsPerMinute: number;
   };
   smtp: {
     host: string;
@@ -217,6 +220,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       modelClassify: e.LLM_MODEL_CLASSIFY ?? DEFAULT_MODELS[e.LLM_PROVIDER].classify,
       modelExtract: e.LLM_MODEL_EXTRACT ?? DEFAULT_MODELS[e.LLM_PROVIDER].extract,
       maxCallsPerRun: e.LLM_MAX_CALLS_PER_RUN,
+      requestsPerMinute: e.LLM_REQUESTS_PER_MINUTE,
     },
     smtp: e.SMTP_HOST
       ? {

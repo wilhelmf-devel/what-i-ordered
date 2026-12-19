@@ -5,7 +5,7 @@ import type { Db } from '../db/index.js';
 import type { I18n } from '../i18n/index.js';
 import { fetchSource, syncFolder } from '../imap/client.js';
 import { CallBudget, type LlmClient } from '../llm/client.js';
-import { LlmBudgetExceeded } from '../llm/types.js';
+import { LlmBudgetExceeded, LlmRateLimited } from '../llm/types.js';
 import type { Logger } from '../logger.js';
 import { parseEmail } from '../mail/parse.js';
 import { listOrders } from './orders.js';
@@ -117,6 +117,12 @@ export class Pipeline {
           if (err instanceof LlmBudgetExceeded) {
             stats.leftover = pending.length - i;
             logger.warn({ leftover: stats.leftover }, 'LLM call limit reached, remaining mails stay queued');
+            break;
+          }
+          if (err instanceof LlmRateLimited) {
+            // Not the mail's fault: no failed attempt is counted, the rest waits for the next run.
+            stats.leftover = pending.length - i;
+            logger.warn({ leftover: stats.leftover, err: err.message }, 'LLM rate limit reached, remaining mails stay queued');
             break;
           }
           const state = markAttemptFailed(db, row.id, (err as Error).message ?? String(err), this.now());

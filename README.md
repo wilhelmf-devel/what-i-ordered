@@ -58,6 +58,10 @@ This project deliberately does **not** do the following:
 
 Keep in mind that order mails usually contain your name, delivery address and the items you bought in the body text. These are part of what stage 2 sends.
 
+**Free tiers:** some providers may use what you send on a free tier to improve their products, and let people review it. The Gemini API free tier is one example. Check your provider's terms. A paid tier (for Gemini: a project with billing enabled) usually excludes this, and at a few mails a day it costs very little.
+
+**Free tier settings:** set `LLM_REQUESTS_PER_MINUTE` a little below the per-minute quota. Keep `LLM_MAX_CALLS_PER_RUN` times the runs per day below the daily quota. Use a small `INITIAL_LOOKBACK_DAYS`: the first scan sends about one call for every mail in that period, plus one more for every order mail.
+
 ## ⚠ Security note
 
 - **There is no authentication.** Anyone who can reach the web port can see the orders and change the checks. Run it only in a trusted home network and **never expose it to the internet** (no port forwarding, no public reverse proxy).
@@ -118,6 +122,7 @@ secrets:
 | `LLM_MODEL_CLASSIFY` | see below | Stage 1 model |
 | `LLM_MODEL_EXTRACT` | see below | Stage 2 model |
 | `LLM_MAX_CALLS_PER_RUN` | `200` | Safety cap per run; leftover mails stay queued for the next run |
+| `LLM_REQUESTS_PER_MINUTE` | `0` | Spaces LLM requests (retries included) to at most this many per minute; `0` = no limit. Set it a little below a free tier's per-minute quota |
 | `SMTP_HOST` | empty | **Empty = alert feature disabled** |
 | `SMTP_PORT` | `465` | |
 | `SMTP_SECURITY` | `tls` | `tls` (implicit, typically 465), `starttls` (typically 587), `none` |
@@ -179,7 +184,7 @@ IMAP ──► fetch new mails ──► Stage 1: classify (cheap LLM call)
                                    └──► alerts via SMTP (optional)
 ```
 
-One container runs one Node.js process with three parts: a scheduler (runs never overlap), a small server-rendered web UI with a JSON API, and a SQLite file in `DATA_DIR`. Every fetched mail is recorded with a processing status, so a crash or restart never loses a mail and never processes one twice. LLM output is validated against a schema. If it is invalid, the call is retried once with the error appended. Transient API errors (429/5xx) are retried with exponential backoff. A mail that fails in 3 runs is marked `failed` and counted on `/status`.
+One container runs one Node.js process with three parts: a scheduler (runs never overlap), a small server-rendered web UI with a JSON API, and a SQLite file in `DATA_DIR`. Every fetched mail is recorded with a processing status, so a crash or restart never loses a mail and never processes one twice. LLM output is validated against a schema. If it is invalid, the call is retried once with the error appended. Transient API errors (429/5xx) are retried with exponential backoff. A mail that fails in 3 runs is marked `failed` and counted on `/status`. A rate limit (429) that persists after the retries is different: it is not the mail's fault, so the run stops, no failed attempt is counted, and the remaining mails are processed in the next run. `LLM_REQUESTS_PER_MINUTE` avoids hitting per-minute limits in the first place.
 
 ### API
 

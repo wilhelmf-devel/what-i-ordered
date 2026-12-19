@@ -20,6 +20,12 @@ describe('config', () => {
     expect(c.language).toBe('de');
     expect(c.arrivalCheckGating).toBe(true);
     expect(c.dataDir).toBe('/data');
+    expect(c.llm.requestsPerMinute).toBe(0);
+  });
+
+  it('reads LLM_REQUESTS_PER_MINUTE and rejects negative values', () => {
+    expect(loadConfig({ ...base, LLM_REQUESTS_PER_MINUTE: '10' }).llm.requestsPerMinute).toBe(10);
+    expect(() => loadConfig({ ...base, LLM_REQUESTS_PER_MINUTE: '-1' })).toThrow(ConfigError);
   });
 
   it('_FILE wins over the plain variable and is trimmed', () => {

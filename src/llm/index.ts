@@ -26,5 +26,6 @@ export function createLlmClient(config: Config, logger: Logger): LlmClient {
     modelExtract: config.llm.modelExtract,
     language: config.language,
     logger,
+    requestsPerMinute: config.llm.requestsPerMinute,
   });
 }

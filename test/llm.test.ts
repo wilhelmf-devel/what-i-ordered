@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CallBudget, LlmClient, parseJsonLoose } from '../src/llm/client.js';
+import { RequestPacer } from '../src/llm/retry.js';
 import { ExtractResultSchema } from '../src/llm/schemas.js';
-import { HttpError, LlmBudgetExceeded, LlmValidationError, type ChatBackend, type ChatRequest } from '../src/llm/types.js';
+import { HttpError, LlmBudgetExceeded, LlmRateLimited, LlmValidationError, type ChatBackend, type ChatRequest } from '../src/llm/types.js';
 
 function backend(answers: (string | Error)[], supportsPdf = true) {
   const calls: ChatRequest[] = [];
@@ -123,5 +124,90 @@ describe('LLM client', () => {
     expect(r.total_cents).toBe(4999);
     expect(r.items).toEqual([]);
     expect(r.is_suspicious).toBe(false);
+  });
+});
+
+/** Fake clock whose sleep advances time, so pacing is observable without real waiting. */
+function fakeClock() {
+  let t = 1_000_000;
+  const sleeps: number[] = [];
+  return {
+    now: () => t,
+    sleep: async (ms: number) => {
+      sleeps.push(ms);
+      t += ms;
+    },
+    advance: (ms: number) => {
+      t += ms;
+    },
+    sleeps,
+  };
+}
+
+const okClassify = '{"category":"shipping","confidence":0.9,"suspicious_reasons":[]}';
+
+describe('request pacing and rate limits', () => {
+  it('RequestPacer spaces calls by 60s / rpm and does not wait when enough time passed', async () => {
+    const c = fakeClock();
+    const p = new RequestPacer(60, c.sleep, c.now);
+    await p.wait();
+    await p.wait();
+    c.advance(1500);
+    await p.wait();
+    c.advance(400);
+    await p.wait();
+    expect(c.sleeps).toEqual([1000, 600]);
+  });
+
+  it('RequestPacer with 0 never waits', async () => {
+    const c = fakeClock();
+    const p = new RequestPacer(0, c.sleep, c.now);
+    await p.wait();
+    await p.wait();
+    expect(c.sleeps).toEqual([]);
+  });
+
+  it('paces consecutive LLM calls when LLM_REQUESTS_PER_MINUTE is set', async () => {
+    const c = fakeClock();
+    const { b } = backend([okClassify, okClassify, okClassify]);
+    const llm = new LlmClient({
+      backend: b, modelClassify: 's', modelExtract: 'b', language: 'de',
+      sleep: c.sleep, now: c.now, requestsPerMinute: 10,
+    });
+    await llm.classify(classifyInput);
+    await llm.classify(classifyInput);
+    await llm.classify(classifyInput);
+    expect(c.sleeps).toEqual([6000, 6000]);
+  });
+
+  it('paces retries too, so a 429 retry does not burst', async () => {
+    const c = fakeClock();
+    const { b } = backend([new HttpError(429, 'slow down'), okClassify]);
+    const llm = new LlmClient({
+      backend: b, modelClassify: 's', modelExtract: 'b', language: 'de',
+      sleep: c.sleep, now: c.now, requestsPerMinute: 10, backoffBaseMs: 1000,
+    });
+    await expect(llm.classify(classifyInput)).resolves.toMatchObject({ category: 'shipping' });
+    // backoff 1000 ms, then the pacer tops it up to the 6000 ms interval
+    expect(c.sleeps).toEqual([1000, 5000]);
+  });
+
+  it('turns a 429 that survives all retries into LlmRateLimited', async () => {
+    const { b } = backend([1, 2, 3, 4].map(() => new HttpError(429, 'quota exceeded')));
+    await expect(client(b).classify(classifyInput)).rejects.toBeInstanceOf(LlmRateLimited);
+    expect(b.complete).toHaveBeenCalledTimes(4);
+  });
+
+  it('recognises 429 from SDK errors that only carry a status field', async () => {
+    const sdkErr = Object.assign(new Error('rate_limit_error'), { status: 429 });
+    const { b } = backend([sdkErr, sdkErr, sdkErr, sdkErr]);
+    await expect(client(b).classify(classifyInput)).rejects.toBeInstanceOf(LlmRateLimited);
+  });
+
+  it('other errors stay as they are', async () => {
+    const { b } = backend([new HttpError(400, 'bad request')]);
+    const err = await client(b).classify(classifyInput).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpError);
+    expect(err).not.toBeInstanceOf(LlmRateLimited);
   });
 });

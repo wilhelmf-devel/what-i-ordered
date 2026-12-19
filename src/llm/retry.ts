@@ -3,6 +3,12 @@ import { HttpError } from './types.js';
 export type Sleep = (ms: number) => Promise<void>;
 export const realSleep: Sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** True for HTTP 429 (too many requests / quota exhausted), from any provider SDK. */
+export function isRateLimit(err: unknown): boolean {
+  if (err instanceof HttpError) return err.status === 429;
+  return (err as { status?: unknown })?.status === 429;
+}
+
 export function isTransient(err: unknown): boolean {
   if (err instanceof HttpError) return err.status === 429 || err.status === 408 || err.status >= 500;
   const status = (err as { status?: unknown })?.status;
@@ -25,5 +31,30 @@ export async function withBackoff<T>(
       if (attempt >= retries || !isTransient(err)) throw err;
       await sleep(baseMs * 2 ** attempt);
     }
+  }
+}
+
+/**
+ * Spaces calls evenly so that at most `requestsPerMinute` start per minute.
+ * 0 (or less) disables pacing. Callers are sequential, so no queueing is needed.
+ */
+export class RequestPacer {
+  private readonly intervalMs: number;
+  private lastStart: number | null = null;
+
+  constructor(
+    requestsPerMinute: number,
+    private readonly sleep: Sleep = realSleep,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.intervalMs = requestsPerMinute > 0 ? Math.ceil(60_000 / requestsPerMinute) : 0;
+  }
+
+  async wait(): Promise<void> {
+    if (this.intervalMs > 0 && this.lastStart !== null) {
+      const due = this.lastStart + this.intervalMs - this.now();
+      if (due > 0) await this.sleep(due);
+    }
+    this.lastStart = this.now();
   }
 }

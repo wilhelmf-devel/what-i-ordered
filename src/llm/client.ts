@@ -3,10 +3,11 @@ import type { Logger } from '../logger.js';
 import { CLASSIFY_SYSTEM_PROMPT } from './prompts/classify.js';
 import { extractSystemPrompt } from './prompts/extract.js';
 import { pdfToText } from './pdf.js';
-import { withBackoff, type Sleep } from './retry.js';
+import { isRateLimit, RequestPacer, withBackoff, type Sleep } from './retry.js';
 import { ClassifyResultSchema, ExtractResultSchema, type ClassifyResult, type ExtractResult } from './schemas.js';
 import {
   LlmBudgetExceeded,
+  LlmRateLimited,
   LlmValidationError,
   type ChatBackend,
   type ClassifyInput,
@@ -40,6 +41,10 @@ export interface LlmClientOptions {
   sleep?: Sleep;
   /** Retry delay base for transient errors (ms). */
   backoffBaseMs?: number;
+  /** Max. requests started per minute, retries included; 0 = no pacing. */
+  requestsPerMinute?: number;
+  /** Clock for pacing (tests). */
+  now?: () => number;
 }
 
 /** Strips markdown fences / surrounding prose and parses the first JSON object. */
@@ -73,8 +78,11 @@ function headerBlock(i: {
 
 export class LlmClient implements LlmProvider {
   budget: CallBudget = new CallBudget(Number.MAX_SAFE_INTEGER);
+  private readonly pacer: RequestPacer;
 
-  constructor(private readonly opts: LlmClientOptions) {}
+  constructor(private readonly opts: LlmClientOptions) {
+    this.pacer = new RequestPacer(opts.requestsPerMinute ?? 0, opts.sleep, opts.now);
+  }
 
   get backendName(): string {
     return this.opts.backend.name;
@@ -145,10 +153,18 @@ export class LlmClient implements LlmProvider {
 
   private async complete(req: Parameters<ChatBackend['complete']>[0]): Promise<string> {
     this.budget.take();
-    return withBackoff(() => this.opts.backend.complete(req), {
-      sleep: this.opts.sleep,
-      baseMs: this.opts.backoffBaseMs,
-    });
+    try {
+      return await withBackoff(
+        async () => {
+          await this.pacer.wait();
+          return this.opts.backend.complete(req);
+        },
+        { sleep: this.opts.sleep, baseMs: this.opts.backoffBaseMs },
+      );
+    } catch (err) {
+      if (isRateLimit(err)) throw new LlmRateLimited((err as Error).message ?? String(err));
+      throw err;
+    }
   }
 
   private validate<S extends z.ZodType>(

@@ -60,3 +60,10 @@ export class LlmBudgetExceeded extends Error {
     super('LLM call budget for this run is exhausted');
   }
 }
+
+/** The provider still answered 429 after all retries: stop the run, keep the mail pending. */
+export class LlmRateLimited extends Error {
+  constructor(message: string) {
+    super(`LLM provider rate limit reached: ${message}`);
+  }
+}
