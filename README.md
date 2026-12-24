@@ -14,7 +14,7 @@ It is made for anyone who orders online and wants to keep track, and it is desig
 
 - **Automatic detection** from e-mail, in German and English: shops of any size, PayPal and Klarna receipts, carrier notices, and order details that only appear in PDF attachments.
 - **One order, one card.** Confirmation → shipping → delivery → return → refund are merged by merchant and order number. If there is no order number, merging falls back to tracking number, or to date (±3 days) plus amount.
-- **Two simple yes/no questions per order:** "Habe ich das bestellt?" (Ja / Nein) and "Ist es angekommen?" (Ja). You can undo either one by tapping again. An order with both answered and nothing open is marked "Erledigt" and steps back visually.
+- **Two simple yes/no questions per order:** "Habe ich das bestellt?" (Ja / Nein) and "Ist es angekommen?" (Ja). You can undo either one by tapping again. Two more appear only where they apply: "Ist das Geld zurück?" for an open return, and "Ist das geklärt?" after a "Nein". An order with both answered and nothing open is marked "Erledigt" and steps back visually.
 - **Warnings in two levels.** Red ("Achtung") for what needs action: suspicious mails, orders marked "Nein", refunds that never arrived. These get a banner at the top of the page and their own tab. Amber ("Bitte prüfen") for a quick look: overdue deliveries and mails without a matching order confirmation.
 - **Clear cards:** a progress bar (Bestellt → Unterwegs → Zugestellt), the status in plain words, and the date of the mail itself.
 - **Alert e-mails** (optional, via SMTP). They are plain text and never contain links, URLs or attachments from the original mail.
@@ -194,6 +194,8 @@ The check controls are plain HTML forms that work without JavaScript. They POST 
 
 - `POST /orders/:id/confirm` with `{ "value": "ok" | "disputed" | null }`
 - `POST /orders/:id/arrived` with `{ "value": true | false }`
+- `POST /orders/:id/refunded` with `{ "value": true | false }` (`true` only for an open return)
+- `POST /orders/:id/resolved` with `{ "value": true | false }` (`true` only for an order marked "Nein")
 - `GET /healthz` returns 200 when the DB is reachable and the last run could read every folder and reach the LLM (503 otherwise)
 - `POST /status/retry` queues all failed mails again
 
@@ -204,6 +206,8 @@ The check controls are plain HTML forms that work without JavaScript. They POST 
 - **Mails without any number:** some shops send two mails within minutes for one order (a plain and a styled confirmation), neither with an order number. Mails of the same merchant without order and tracking number are merged if they arrive within 60 minutes, their amounts and order dates don't contradict each other, and exactly one order fits.
 - **Expected delivery date:** the newest value wins, because a shipping notice usually knows better than the order confirmation. All other order fields are only filled when still empty, and user-set fields are never touched.
 - **Orphans:** an order counts as proven by an order confirmation or a payment receipt. Invoices, shipping notices, returns or refunds without one create an order marked "Keine Bestellbestätigung gefunden". Answering "Ja" to "Habe ich das bestellt?" settles it.
+- **Settling red warnings:** "Ist das Geld zurück?" ends a return when no refund mail comes; another return opens it again. "Ist das geklärt?" takes an order marked "Nein" out of the warnings. Any later mail for it opens it again, except a refund or cancellation.
+- **Returns:** once a return has started, shipping and delivery notices are taken to be about the returned parcel and don't change the status. Suspicious mails don't change it either until the user confirms the order, and a suspicious refund mail never does.
 - **Clearing a suspicion:** "Ja" also removes the suspicious warning; undoing the answer brings it back. The reasons stay visible in the order's history. If another suspicious mail for the same order is processed later, the order warns again and the question is open again.
 - **Warnings tab:** the spec lists all five warning conditions there. After a backfill, however, most older orders are "overdue" (many shops never send a delivery mail) or lack their order confirmation (it was older than the lookback), and a real fraud warning would drown among them. So the warnings tab and the banner show only the red conditions (suspicious, disputed, refund missing). The amber ones are listed in the "Zu prüfen" tab, in their own section below the red ones.
 - **Dates:** an order without an order date shows and sorts by the date of its earliest mail, not by the time the app processed it, so a backfill does not put everything under the current month.

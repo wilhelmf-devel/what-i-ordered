@@ -120,6 +120,53 @@ describe('web', () => {
     expect(res.order.warnings).toEqual([]);
   });
 
+  it('"the money is back" ends a return until the next return', async () => {
+    const { app, db, orderId } = setup();
+    const mail = (category: 'return' | 'refund', at: string) =>
+      mergeExtraction(db, { emailId: insertEmail(db, {}), occurredAt: at, extraction: extraction({ category }), fallbackMerchantName: 'x', fallbackMerchantDomain: null, now });
+    const post = (value: unknown) => app.inject({ method: 'POST', url: `/orders/${orderId}/refunded`, payload: { value } });
+    expect((await post(true)).statusCode).toBe(409);
+    expect((await app.inject(`/orders/${orderId}`)).body).not.toContain('Ist das Geld zurück?');
+
+    mail('return', '2026-11-11T10:00:00Z');
+    expect((await app.inject('/?tab=warnings')).body).toContain('Ist das Geld zurück?');
+    let res = (await post(true)).json();
+    expect(res.order).toMatchObject({ status: 'refunded', warnings: [] });
+    expect(res.html).toContain('Ist das Geld zurück?'); // can be undone
+    res = (await post(false)).json();
+    expect(res.order).toMatchObject({ status: 'return_started', warnings: ['refund_missing'] });
+
+    await post(true);
+    mail('return', '2026-11-12T10:00:00Z');
+    expect((await app.inject('/?tab=warnings')).body).toContain('Beispiel Shop');
+    mail('refund', '2026-12-01T10:00:00Z');
+    expect((await app.inject(`/orders/${orderId}`)).body).toContain('Geld zurückerstattet');
+    expect((await post('maybe')).statusCode).toBe(400);
+  });
+
+  it('a disputed order can be settled; a new demand opens it again, a refund does not', async () => {
+    const { app, db, orderId } = setup();
+    const mail = (category: 'invoice' | 'refund') =>
+      mergeExtraction(db, { emailId: insertEmail(db, {}), occurredAt: '2026-12-15T10:00:00Z', extraction: extraction({ category }), fallbackMerchantName: 'x', fallbackMerchantDomain: null, now });
+    const post = async (route: string, value: unknown) => (await app.inject({ method: 'POST', url: `/orders/${orderId}/${route}`, payload: { value } })).json();
+    expect((await post('resolved', true)).ok).toBe(false);
+    expect((await post('confirm', 'disputed')).html).toContain('Ist das geklärt?');
+    const res = await post('resolved', true);
+    expect(res.order.warnings).toEqual([]);
+    expect(res.html).toContain('done-pill');
+    expect((await post('resolved', false)).order.warnings).toEqual(['disputed']);
+
+    await post('resolved', true);
+    mail('refund');
+    expect((await app.inject('/?tab=warnings')).body).not.toContain('Beispiel Shop');
+    mail('invoice');
+    expect((await app.inject('/?tab=warnings')).body).toContain('Beispiel Shop');
+
+    await post('resolved', true);
+    await post('confirm', null);
+    expect((await post('confirm', 'disputed')).order.warnings).toEqual(['disputed']);
+  });
+
   it('form POST works without JS and redirects back', async () => {
     const { app, orderId } = setup();
     const res = await app.inject({

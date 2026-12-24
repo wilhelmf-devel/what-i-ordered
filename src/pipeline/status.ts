@@ -22,9 +22,9 @@ export interface StatusEvent {
  * Status = the status of the latest status-relevant event (invoices and receipts do not move the
  * status; the caller leaves out suspicious mails). Once a return has started, shipping and delivery
  * notices are about the returned parcel, so only a refund or cancellation moves the status on.
- * A user "arrived" tick counts as delivered.
+ * A user "arrived" tick counts as delivered, "the money is back" ends a return like a refund mail.
  */
-export function deriveStatus(events: StatusEvent[], userArrived: boolean): OrderStatus {
+export function deriveStatus(events: StatusEvent[], userArrived: boolean, moneyBack = false): OrderStatus {
   let status: OrderStatus = 'ordered';
   let returned = false;
   for (const e of [...events].sort((a, b) => (a.occurred_at < b.occurred_at ? -1 : a.occurred_at > b.occurred_at ? 1 : 0))) {
@@ -34,6 +34,7 @@ export function deriveStatus(events: StatusEvent[], userArrived: boolean): Order
     if (s === 'return_started') returned = true;
   }
   if (userArrived && (status === 'ordered' || status === 'shipped')) return 'delivered';
+  if (moneyBack && status === 'return_started') return 'refunded';
   return status;
 }
 
@@ -54,6 +55,8 @@ export interface WarningInput {
   suspicious: number | boolean;
   /** The user vouched for the order and no suspicious mail has come in since. */
   suspicious_cleared: number | boolean;
+  /** The user settled a disputed order ("Nein") and nothing new has come in since. */
+  resolved: number | boolean;
   orphan: number | boolean;
   user_confirmed: string | null;
   user_arrived: number | boolean;
@@ -73,11 +76,11 @@ export interface WarningSettings {
 
 export function computeWarnings(o: WarningInput, s: WarningSettings): Warning[] {
   const w: Warning[] = [];
-  const suspicious = o.suspicious && !o.suspicious_cleared;
+  const suspicious = o.suspicious && !o.suspicious_cleared && !o.resolved;
   if (suspicious) w.push('suspicious');
-  if (o.user_confirmed === 'disputed') w.push('disputed');
+  if (o.user_confirmed === 'disputed' && !o.resolved) w.push('disputed');
   // The user vouching for the order ("yes, I ordered this") settles the missing confirmation.
-  if (o.orphan && o.user_confirmed !== 'ok') w.push('orphan');
+  if (o.orphan && o.user_confirmed !== 'ok' && !o.resolved) w.push('orphan');
 
   const notDelivered = (o.status === 'ordered' || o.status === 'shipped') && !o.user_arrived;
   if (notDelivered && !suspicious && o.user_confirmed !== 'disputed') {

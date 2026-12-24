@@ -67,6 +67,12 @@
     "refund_missing": "Money not refunded yet"
   },
   "check": {
+    "refundedQuestion": "Is the money back?",
+    "refunded": "Yes",
+    "refundedLabel": "Yes – I have the money back",
+    "resolvedQuestion": "Is this settled?",
+    "resolved": "Yes",
+    "resolvedLabel": "Yes – this is settled",
     "confirmQuestion": "Did I order this?",
     "ok": "Yes",
     "disputed": "No",

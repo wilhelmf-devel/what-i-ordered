@@ -186,7 +186,7 @@ Each extraction result is an **event** attached to exactly one order.
 
 ### Warning conditions (computed at render time and in the worker)
 - `suspicious`: an event was flagged as suspicious, and the user has not confirmed the order since.
-- `disputed`: the user marked "Not mine / something's wrong".
+- `disputed`: the user marked "Not mine / something's wrong" and has not settled it since.
 - `orphan`: an invoice/shipping/refund without an order confirmation.
 - `overdue`: not delivered and today > `expected_delivery_date` + 3 days, or with no expected date: > `order_date` + `DELIVERY_OVERDUE_DAYS`.
 - `refund_missing`: `return_started` and no refund after `RETURN_REFUND_WARN_DAYS`.
@@ -199,6 +199,9 @@ Per order:
 
 1. **Bestellung bestätigt / Order confirmed** — three states: unset, `✓ Passt – habe ich bestellt`, `⚠ Passt nicht`. "Passt nicht" sets `disputed`, which puts the order into the warnings view.
 2. **Angekommen / Arrived** — a checkbox. With `ARRIVAL_CHECK_GATING=true`, it is enabled only once a delivery/shipping event exists or `expected_delivery_date` (or `order_date` + 2 days if unknown) is reached. Before that, show it disabled with a hint like "ab 23.12. möglich".
+
+3. **Geld zurück / Money back** — only for an open return: ends it when no refund mail arrives.
+4. **Geklärt / Settled** — only after "Passt nicht": takes the order out of the warnings until another mail for it arrives (refunds and cancellations excepted).
 
 Every user action is stored with a timestamp and can be undone (each control toggles back).
 
@@ -325,7 +328,7 @@ Enable WAL mode and foreign keys.
 
 ### API (for the check controls; forms POST to the same routes)
 - `POST /orders/:id/confirm` with body `{ "value": "ok" | "disputed" | null }`
-- `POST /orders/:id/arrived` with body `{ "value": true | false }`
+- `POST /orders/:id/arrived`, `/refunded`, `/resolved` with body `{ "value": true | false }`
 - `GET /healthz` returns 200 when the DB is reachable and the last run neither crashed nor failed to read a folder or reach the LLM.
 
 i18n: all UI strings live in `src/i18n/de.json` and `en.json`, and `APP_LANGUAGE` selects one.

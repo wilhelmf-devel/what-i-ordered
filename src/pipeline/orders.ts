@@ -19,6 +19,7 @@ export interface OrderView extends OrderRow {
   return_started_date: string | null;
   has_shipping_event: number;
   suspicious_cleared: number;
+  resolved: number;
   /** order_date, or the date the order was first seen. */
   sort_date: string;
 }
@@ -38,10 +39,15 @@ const BASE_QUERY = `
     (o.user_confirmed IS 'ok' AND o.cleared_event_id IS NOT NULL AND NOT EXISTS (
       SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.suspicious = 1 AND e.id > o.cleared_event_id
     )) AS suspicious_cleared,
+    -- Good news (refund, cancellation) does not open a settled order again, any other new mail does.
+    (o.user_confirmed IS 'disputed' AND o.resolved_event_id IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.id > o.resolved_event_id
+         AND (e.suspicious = 1 OR e.category NOT IN ('refund', 'cancellation'))
+    )) AS resolved,
     COALESCE((SELECT MIN(occurred_at) FROM order_events e WHERE e.order_id = o.id), o.created_at) AS first_seen_at
   FROM orders o`;
 
-type RawRow = OrderRow & { return_started_at: string | null; has_shipping_event: number; suspicious_cleared: number; first_seen_at: string };
+type RawRow = OrderRow & { return_started_at: string | null; has_shipping_event: number; suspicious_cleared: number; resolved: number; first_seen_at: string };
 
 function toView(db: Db, rows: RawRow[], s: ViewSettings): OrderView[] {
   if (rows.length === 0) return [];
@@ -140,7 +146,8 @@ export function setConfirmed(db: Db, id: number, value: 'ok' | 'disputed' | null
     const res = db
       .prepare(
         `UPDATE orders SET user_confirmed = @value, user_confirmed_at = @now, updated_at = @now,
-           cleared_event_id = CASE WHEN @value = 'ok' THEN (SELECT MAX(id) FROM order_events WHERE order_id = @id) END
+           cleared_event_id = CASE WHEN @value = 'ok' THEN (SELECT MAX(id) FROM order_events WHERE order_id = @id) END,
+           resolved_event_id = NULL, user_resolved_at = NULL
          WHERE id = @id`,
       )
       .run({ value, now: now.toISOString(), id });
@@ -160,4 +167,32 @@ export function setArrived(db: Db, id: number, value: boolean, now: Date): boole
     refreshStatus(db, id, now.toISOString());
     return true;
   })();
+}
+
+/** "The money is back", for refunds that no mail announced. Re-derives the status. */
+export function setRefunded(db: Db, id: number, value: boolean, now: Date): boolean {
+  return db.transaction(() => {
+    const res = db
+      .prepare(
+        `UPDATE orders SET user_refunded_at = @now, updated_at = @now,
+           refunded_event_id = CASE WHEN @value = 1 THEN (SELECT MAX(id) FROM order_events WHERE order_id = @id) END
+         WHERE id = @id`,
+      )
+      .run({ value: value ? 1 : 0, now: now.toISOString(), id });
+    if (res.changes === 0) return false;
+    refreshStatus(db, id, now.toISOString());
+    return true;
+  })();
+}
+
+/** Settles a disputed order, so that it no longer warns. Changing the answer to check 1 opens it again. */
+export function setResolved(db: Db, id: number, value: boolean, now: Date): boolean {
+  const res = db
+    .prepare(
+      `UPDATE orders SET user_resolved_at = @now, updated_at = @now,
+         resolved_event_id = CASE WHEN @value = 1 THEN (SELECT MAX(id) FROM order_events WHERE order_id = @id) END
+       WHERE id = @id`,
+    )
+    .run({ value: value ? 1 : 0, now: now.toISOString(), id });
+  return res.changes > 0;
 }

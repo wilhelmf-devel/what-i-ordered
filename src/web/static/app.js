@@ -21,7 +21,7 @@
     var card = form.closest('[data-order-card]');
     var button = form.querySelector('button');
     var raw = form.elements.value.value;
-    var value = form.action.indexOf('/arrived') !== -1 ? raw === 'true' : (raw === '' ? null : raw);
+    var value = !/\/confirm$/.test(form.action) ? raw === 'true' : (raw === '' ? null : raw);
     var idx = card && button ? Array.prototype.indexOf.call(card.querySelectorAll('button'), button) : -1;
     if (button) { button.setAttribute('aria-busy', 'true'); button.disabled = true; }
 

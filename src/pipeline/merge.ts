@@ -32,6 +32,12 @@ export interface OrderRow {
   user_confirmed_at: string | null;
   /** Latest event when the user said "ok"; suspicious events up to it are settled. */
   cleared_event_id: number | null;
+  /** Latest event when the user said "the money is back"; a later return waits for its money again. */
+  refunded_event_id: number | null;
+  user_refunded_at: string | null;
+  /** Latest event when the user settled a disputed order. */
+  resolved_event_id: number | null;
+  user_resolved_at: string | null;
   user_arrived: number;
   user_arrived_at: string | null;
   created_at: string;
@@ -292,11 +298,16 @@ export function refreshStatus(db: Db, orderId: number, nowIso: string): string {
         ORDER BY e.id`,
     )
     .all(orderId) as StatusEvent[];
-  const o = db.prepare('SELECT status, user_arrived FROM orders WHERE id = ?').get(orderId) as {
-    status: string;
-    user_arrived: number;
-  };
-  const status = deriveStatus(events, !!o.user_arrived);
+  const o = db
+    .prepare(
+      `SELECT status, user_arrived,
+              (refunded_event_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.category = 'return' AND e.suspicious = 0 AND e.id > o.refunded_event_id
+              )) AS money_back
+         FROM orders o WHERE id = ?`,
+    )
+    .get(orderId) as { status: string; user_arrived: number; money_back: number };
+  const status = deriveStatus(events, !!o.user_arrived, !!o.money_back);
   if (status !== o.status) {
     db.prepare('UPDATE orders SET status = ?, updated_at = ? WHERE id = ?').run(status, nowIso, orderId);
   }

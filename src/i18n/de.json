@@ -67,6 +67,12 @@
     "refund_missing": "Geld noch nicht zurück"
   },
   "check": {
+    "refundedQuestion": "Ist das Geld zurück?",
+    "refunded": "Ja",
+    "refundedLabel": "Ja – das Geld ist da",
+    "resolvedQuestion": "Ist das geklärt?",
+    "resolved": "Ja",
+    "resolvedLabel": "Ja – das ist erledigt",
     "confirmQuestion": "Habe ich das bestellt?",
     "ok": "Ja",
     "disputed": "Nein",

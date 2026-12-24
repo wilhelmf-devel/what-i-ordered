@@ -6,6 +6,7 @@ const base: WarningInput = {
   status: 'ordered',
   suspicious: 0,
   suspicious_cleared: 0,
+  resolved: 0,
   orphan: 0,
   user_confirmed: null,
   user_arrived: 0,

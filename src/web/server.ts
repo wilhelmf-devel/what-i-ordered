@@ -14,6 +14,8 @@ import {
   listOrders,
   setArrived,
   setConfirmed,
+  setRefunded,
+  setResolved,
   type OrderView,
   type ViewSettings,
 } from '../pipeline/orders.js';
@@ -196,18 +198,45 @@ export function buildServer(deps: WebDeps): FastifyInstance {
     return respond(req, reply, id, Number.isInteger(id) && setConfirmed(db, id, value, now()));
   });
 
+  const parseBool = (req: FastifyRequest): boolean | null => {
+    const raw = (req.body as { value?: unknown } | undefined)?.value;
+    if (raw === true || raw === 'true') return true;
+    if (raw === false || raw === 'false') return false;
+    return null;
+  };
+  const badBool = (reply: FastifyReply) => reply.code(400).send({ ok: false, error: 'value must be true or false' });
+
   app.post('/orders/:id/arrived', async (req, reply) => {
     const id = Number((req.params as { id: string }).id);
-    const raw = (req.body as { value?: unknown } | undefined)?.value;
-    let value: boolean;
-    if (raw === true || raw === 'true') value = true;
-    else if (raw === false || raw === 'false') value = false;
-    else return reply.code(400).send({ ok: false, error: 'value must be true or false' });
+    const value = parseBool(req);
+    if (value === null) return badBool(reply);
     if (value && Number.isInteger(id)) {
       const o = getOrder(db, id, settings());
       if (o && !o.gate.enabled) return reply.code(409).send({ ok: false, error: 'arrival not plausible yet' });
     }
     return respond(req, reply, id, Number.isInteger(id) && setArrived(db, id, value, now()));
+  });
+
+  app.post('/orders/:id/refunded', async (req, reply) => {
+    const id = Number((req.params as { id: string }).id);
+    const value = parseBool(req);
+    if (value === null) return badBool(reply);
+    if (value && Number.isInteger(id)) {
+      const o = getOrder(db, id, settings());
+      if (o && o.status !== 'return_started') return reply.code(409).send({ ok: false, error: 'no open return' });
+    }
+    return respond(req, reply, id, Number.isInteger(id) && setRefunded(db, id, value, now()));
+  });
+
+  app.post('/orders/:id/resolved', async (req, reply) => {
+    const id = Number((req.params as { id: string }).id);
+    const value = parseBool(req);
+    if (value === null) return badBool(reply);
+    if (value && Number.isInteger(id)) {
+      const o = getOrder(db, id, settings());
+      if (o && o.user_confirmed !== 'disputed') return reply.code(409).send({ ok: false, error: 'order is not disputed' });
+    }
+    return respond(req, reply, id, Number.isInteger(id) && setResolved(db, id, value, now()));
   });
 
   app.post('/prefs/textsize', async (req, reply) => {
