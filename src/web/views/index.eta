@@ -11,6 +11,17 @@
 </section>
 <% } %>
 
+<% if (it.outage) { %>
+<section class="banner banner-attention" aria-labelledby="outage-title">
+  <span class="banner-icon"><%~ it.icon('alert') %></span>
+  <div class="banner-body">
+    <h2 id="outage-title" class="banner-title"><%= t('banner.outage') %></h2>
+    <p><%= t('banner.outageText') %></p>
+  </div>
+  <a class="btn" href="/status"><%= t('banner.outageShow') %> <%~ it.icon('chevronRight') %></a>
+</section>
+<% } %>
+
 <nav class="tabs" aria-label="<%= it.t('app.title') %>">
 <% for (const tab of it.tabs) { %>
   <a class="tab<%= tab === 'warnings' && dangerCount > 0 ? ' tab-danger' : '' %>" href="/?tab=<%= tab %>" <%~ tab === it.tab ? 'aria-current="page"' : '' %>>

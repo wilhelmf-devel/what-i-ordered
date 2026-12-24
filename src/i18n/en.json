@@ -95,6 +95,8 @@
     "irrelevant": "Other"
   },
   "statusPage": {
+    "retry": "Try all again",
+    "retryHint": "The e-mails are processed again in the next run.",
     "title": "System status",
     "lastRun": "Last run",
     "lastRunResult": "Result",
@@ -159,6 +161,9 @@
     "confirmHint": "Did I order this? Has it arrived?"
   },
   "banner": {
+    "outage": "New e-mails could not be fetched last time",
+    "outageText": "Some orders may be missing. The app keeps trying automatically.",
+    "outageShow": "More",
     "danger": "Attention – {n} × please look first",
     "dangerText": "Do not pay and do not click links in these e-mails until this is sorted out.",
     "show": "Show"

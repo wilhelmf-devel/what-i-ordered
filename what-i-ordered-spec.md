@@ -326,7 +326,7 @@ Enable WAL mode and foreign keys.
 ### API (for the check controls; forms POST to the same routes)
 - `POST /orders/:id/confirm` with body `{ "value": "ok" | "disputed" | null }`
 - `POST /orders/:id/arrived` with body `{ "value": true | false }`
-- `GET /healthz` returns 200 when the DB is reachable and the last run did not crash.
+- `GET /healthz` returns 200 when the DB is reachable and the last run neither crashed nor failed to read a folder or reach the LLM.
 
 i18n: all UI strings live in `src/i18n/de.json` and `en.json`, and `APP_LANGUAGE` selects one.
 

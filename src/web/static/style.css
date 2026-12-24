@@ -132,7 +132,9 @@ a { color: var(--primary); text-underline-offset: 0.2em; }
   margin: 0.5rem 0 1rem; padding: 1rem; border-radius: var(--radius);
 }
 .banner-danger { background: var(--danger-soft); border: 3px solid var(--danger); color: var(--danger-text); }
+.banner-attention { background: var(--warn-soft); border: 2px solid var(--warn); color: var(--warn-text); }
 .banner-icon { color: var(--danger); }
+.banner-attention .banner-icon { color: var(--warn); }
 .banner-icon .ic { width: 2rem; height: 2rem; }
 .banner-title { font-size: 1.2rem; margin: 0 0 0.25rem; }
 .banner-body p { margin: 0; }

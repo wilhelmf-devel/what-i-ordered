@@ -47,5 +47,7 @@
     <li><strong><%= m.subject || '' %></strong><br><%= m.from_address || '' %> · <%= i.dateTime(m.received_at) %><br><span class="mono small"><%= m.last_error || '' %></span></li>
     <% } %>
   </ul>
+  <form method="post" action="/status/retry"><button class="btn"><%= t('statusPage.retry') %></button></form>
+  <p class="hint"><%= t('statusPage.retryHint') %></p>
 </section>
 <% } %>

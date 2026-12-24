@@ -148,6 +148,20 @@ describe('web', () => {
     expect((await setup({ lastOk: false, lastError: 'boom' }).app.inject('/healthz')).statusCode).toBe(503);
   });
 
+  it('says on the overview when the last run failed', async () => {
+    expect((await setup({ lastOk: true }).app.inject('/')).body).not.toContain('nicht abgerufen');
+    expect((await setup({ lastOk: false, lastError: 'boom' }).app.inject('/')).body).toContain('nicht abgerufen');
+  });
+
+  it('failed mails can be queued again from the status page', async () => {
+    const { app, db } = setup();
+    expect((await app.inject('/status')).body).not.toContain('/status/retry');
+    db.prepare(`UPDATE emails SET status = 'failed', attempts = 3`).run();
+    expect((await app.inject('/status')).body).toContain('/status/retry');
+    expect((await app.inject({ method: 'POST', url: '/status/retry' })).statusCode).toBe(303);
+    expect(db.prepare('SELECT status, attempts FROM emails').get()).toEqual({ status: 'pending', attempts: 0 });
+  });
+
   it('status page and text size cookie', async () => {
     const { app } = setup();
     expect((await app.inject('/status')).body).toContain('Systemstatus');

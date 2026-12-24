@@ -17,6 +17,7 @@ import {
   type OrderView,
   type ViewSettings,
 } from '../pipeline/orders.js';
+import { requeueFailed } from '../pipeline/process.js';
 import type { RunInfo } from '../scheduler.js';
 import { severity } from '../pipeline/status.js';
 import { webmailUrl } from '../util/webmail.js';
@@ -152,7 +153,7 @@ export function buildServer(deps: WebDeps): FastifyInstance {
         else groups.push({ label, orders: [o] });
       }
     }
-    return render(reply, 'index', { ...base(req), tab, tabs: TABS, counts, orders, groups, sections });
+    return render(reply, 'index', { ...base(req), tab, tabs: TABS, counts, orders, groups, sections, outage: deps.runInfo().lastOk === false });
   });
 
   app.get('/orders/:id', async (req, reply) => {
@@ -253,6 +254,11 @@ export function buildServer(deps: WebDeps): FastifyInstance {
     });
   });
 
+  app.post('/status/retry', async (_req, reply) => {
+    requeueFailed(db);
+    return reply.redirect('/status', 303);
+  });
+
   app.get('/healthz', async (_req, reply) => {
     try {
       db.prepare('SELECT 1').get();
@@ -260,7 +266,7 @@ export function buildServer(deps: WebDeps): FastifyInstance {
       return reply.code(503).send({ ok: false, error: 'database not reachable' });
     }
     const run = deps.runInfo();
-    if (run.lastOk === false) return reply.code(503).send({ ok: false, error: 'last run crashed', detail: run.lastError });
+    if (run.lastOk === false) return reply.code(503).send({ ok: false, error: 'last run failed', detail: run.lastError });
     return reply.send({ ok: true, lastRun: run.lastFinishedAt, running: run.running });
   });
 

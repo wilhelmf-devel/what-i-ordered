@@ -186,7 +186,7 @@ IMAP ──► fetch new mails ──► Stage 1: classify (cheap LLM call)
                                    └──► alerts via SMTP (optional)
 ```
 
-One container runs one Node.js process with three parts: a scheduler (runs never overlap), a small server-rendered web UI with a JSON API, and a SQLite file in `DATA_DIR`. Every fetched mail is recorded with a processing status, so a crash or restart never loses a mail and never processes one twice. LLM output is validated against a schema. If it is invalid, the call is retried once with the error appended. Transient API errors (429/5xx) are retried with exponential backoff. A mail that fails in 3 runs is marked `failed` and counted on `/status`. A rate limit (429) that persists after the retries is different: it is not the mail's fault, so the run stops, no failed attempt is counted, and the remaining mails are processed in the next run. An outage, a network problem or a rejected API key is treated the same way: the mail stays queued, and it only counts as its own failure if other mails got through in the same run. `LLM_REQUESTS_PER_MINUTE` avoids hitting per-minute limits in the first place.
+One container runs one Node.js process with three parts: a scheduler (runs never overlap), a small server-rendered web UI with a JSON API, and a SQLite file in `DATA_DIR`. Every fetched mail is recorded with a processing status, so a crash or restart never loses a mail and never processes one twice. LLM output is validated against a schema. If it is invalid, the call is retried once with the error appended. Transient API errors (429/5xx) are retried with exponential backoff. A mail that fails in 3 runs is marked `failed` and listed on `/status`, where a button queues all failed mails again. If a run could not read a folder or reach the LLM, the overview shows a notice. A rate limit (429) that persists after the retries is different: it is not the mail's fault, so the run stops, no failed attempt is counted, and the remaining mails are processed in the next run. An outage, a network problem or a rejected API key is treated the same way: the mail stays queued, and it only counts as its own failure if other mails got through in the same run. `LLM_REQUESTS_PER_MINUTE` avoids hitting per-minute limits in the first place.
 
 ### API
 
@@ -194,7 +194,8 @@ The check controls are plain HTML forms that work without JavaScript. They POST 
 
 - `POST /orders/:id/confirm` with `{ "value": "ok" | "disputed" | null }`
 - `POST /orders/:id/arrived` with `{ "value": true | false }`
-- `GET /healthz` returns 200 when the DB is reachable and the last run did not crash (503 otherwise)
+- `GET /healthz` returns 200 when the DB is reachable and the last run could read every folder and reach the LLM (503 otherwise)
+- `POST /status/retry` queues all failed mails again
 
 ### Decisions where the spec left room
 

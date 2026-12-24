@@ -95,6 +95,8 @@
     "irrelevant": "Sonstiges"
   },
   "statusPage": {
+    "retry": "Alle erneut versuchen",
+    "retryHint": "Die E-Mails werden beim nächsten Lauf noch einmal ausgewertet.",
     "title": "Systemstatus",
     "lastRun": "Letzter Lauf",
     "lastRunResult": "Ergebnis",
@@ -159,6 +161,9 @@
     "confirmHint": "Habe ich das bestellt? Ist es angekommen?"
   },
   "banner": {
+    "outage": "Neue E-Mails konnten zuletzt nicht abgerufen werden",
+    "outageText": "Es können Bestellungen fehlen. Die App versucht es automatisch weiter.",
+    "outageShow": "Mehr dazu",
     "danger": "Achtung – {n} × bitte zuerst ansehen",
     "dangerText": "Bitte nichts bezahlen und keine Links in diesen E-Mails anklicken, bevor das geklärt ist.",
     "show": "Ansehen"
