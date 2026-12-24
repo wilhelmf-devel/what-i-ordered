@@ -18,6 +18,14 @@ export function isTransient(err: unknown): boolean {
   return name === 'TypeError' || name === 'AbortError' || name === 'TimeoutError' || name === 'APIConnectionError';
 }
 
+/** True when the provider rejects every request: bad API key, no credit, unknown model. */
+export function isProviderSetupError(err: unknown): boolean {
+  const status = (err as { status?: unknown })?.status;
+  if (status === 401 || status === 402 || status === 403 || status === 404) return true;
+  // Gemini answers 400 for an invalid key, Anthropic 400 for an exhausted credit balance.
+  return status === 400 && /api[ _-]?key|credit balance|billing/i.test((err as Error).message ?? '');
+}
+
 /** Retries transient errors with exponential backoff (1s, 2s, 4s by default). */
 export async function withBackoff<T>(
   fn: () => Promise<T>,

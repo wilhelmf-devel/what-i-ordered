@@ -67,3 +67,16 @@ export class LlmRateLimited extends Error {
     super(`LLM provider rate limit reached: ${message}`);
   }
 }
+
+/**
+ * The provider cannot be used right now (outage, network, bad API key, unknown model). Usually not the
+ * mail's fault. `fatal`: no other mail will get through either, e.g. because the API key is rejected.
+ */
+export class LlmUnavailable extends Error {
+  constructor(
+    message: string,
+    public readonly fatal: boolean,
+  ) {
+    super(`LLM provider not available: ${message}`);
+  }
+}

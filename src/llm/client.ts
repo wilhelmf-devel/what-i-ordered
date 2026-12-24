@@ -3,11 +3,12 @@ import type { Logger } from '../logger.js';
 import { CLASSIFY_SYSTEM_PROMPT } from './prompts/classify.js';
 import { extractSystemPrompt } from './prompts/extract.js';
 import { pdfToText } from './pdf.js';
-import { isRateLimit, RequestPacer, withBackoff, type Sleep } from './retry.js';
+import { isProviderSetupError, isRateLimit, isTransient, RequestPacer, withBackoff, type Sleep } from './retry.js';
 import { ClassifyResultSchema, ExtractResultSchema, type ClassifyResult, type ExtractResult } from './schemas.js';
 import {
   LlmBudgetExceeded,
   LlmRateLimited,
+  LlmUnavailable,
   LlmValidationError,
   type ChatBackend,
   type ClassifyInput,
@@ -163,6 +164,8 @@ export class LlmClient implements LlmProvider {
       );
     } catch (err) {
       if (isRateLimit(err)) throw new LlmRateLimited((err as Error).message ?? String(err));
+      const fatal = isProviderSetupError(err);
+      if (fatal || isTransient(err)) throw new LlmUnavailable((err as Error).message ?? String(err), fatal);
       throw err;
     }
   }

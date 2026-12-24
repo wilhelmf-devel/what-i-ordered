@@ -5,7 +5,7 @@ export interface RunInfo {
   running: boolean;
   lastStartedAt: string | null;
   lastFinishedAt: string | null;
-  /** null = never ran; false = last run crashed. */
+  /** null = never ran; false = last run crashed or could not see / process all mails. */
   lastOk: boolean | null;
   lastError: string | null;
   lastStats: unknown;
@@ -66,8 +66,9 @@ export class Scheduler {
     this.logger.info('pipeline run started');
     try {
       const stats = await this.task(this.abort.signal);
-      this.info.lastOk = true;
-      this.info.lastError = null;
+      const problems = (stats as { problems?: string[] } | null | undefined)?.problems ?? [];
+      this.info.lastOk = problems.length === 0;
+      this.info.lastError = problems.length ? problems.join('\n') : null;
       this.info.lastStats = stats;
       this.logger.info({ stats }, 'pipeline run finished');
     } catch (err) {

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CallBudget, LlmClient, parseJsonLoose } from '../src/llm/client.js';
 import { RequestPacer } from '../src/llm/retry.js';
 import { ExtractResultSchema } from '../src/llm/schemas.js';
-import { HttpError, LlmBudgetExceeded, LlmRateLimited, LlmValidationError, type ChatBackend, type ChatRequest } from '../src/llm/types.js';
+import { HttpError, LlmBudgetExceeded, LlmRateLimited, LlmUnavailable, LlmValidationError, type ChatBackend, type ChatRequest } from '../src/llm/types.js';
 
 function backend(answers: (string | Error)[], supportsPdf = true) {
   const calls: ChatRequest[] = [];
@@ -202,6 +202,16 @@ describe('request pacing and rate limits', () => {
     const sdkErr = Object.assign(new Error('rate_limit_error'), { status: 429 });
     const { b } = backend([sdkErr, sdkErr, sdkErr, sdkErr]);
     await expect(client(b).classify(classifyInput)).rejects.toBeInstanceOf(LlmRateLimited);
+  });
+
+  it('turns outages and rejected keys into LlmUnavailable; only the latter is fatal for all mails', async () => {
+    const outage = backend([1, 2, 3, 4].map(() => new HttpError(503, 'overloaded')));
+    await expect(client(outage.b).classify(classifyInput)).rejects.toMatchObject({ constructor: LlmUnavailable, fatal: false });
+    for (const e of [new HttpError(401, 'nope'), new HttpError(404, 'no such model'), new HttpError(400, 'API key not valid')]) {
+      const { b } = backend([e]);
+      await expect(client(b).classify(classifyInput)).rejects.toMatchObject({ constructor: LlmUnavailable, fatal: true });
+      expect(b.complete).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('other errors stay as they are', async () => {

@@ -32,6 +32,13 @@ export interface SyncOptions {
   now: Date;
 }
 
+/**
+ * A manual folder seen for the first time is read completely if it holds at most this many mails:
+ * they were moved there on purpose, perhaps right after creating the folder. A larger folder is an
+ * existing archive, which would be costly to process unasked.
+ */
+export const MANUAL_FOLDER_FULL_SCAN_MAX = 50;
+
 const ENVELOPE_QUERY = { uid: true, envelope: true, internalDate: true } as const;
 
 function recordEmail(db: Db, folder: string, msg: FetchMessageObject, isManual: boolean): 'new' | 'requeued' | 'known' {
@@ -109,10 +116,15 @@ export async function syncFolder(
       if (state) logger.warn({ folder }, 'UIDVALIDITY changed, rescanning folder');
       // New folder after the initial run: start from now. UIDVALIDITY change: rescan the lookback window.
       const lookback = opts.initial || state ? opts.lookbackDays : 0;
-      if (lookback > 0 && mb.exists > 0) {
+      if (isManual && !state && mb.exists > 0 && mb.exists <= MANUAL_FOLDER_FULL_SCAN_MAX) {
+        range = '1:*';
+      } else if (lookback > 0 && mb.exists > 0) {
         const since = new Date(opts.now.getTime() - lookback * 86_400_000);
         const uids = (await client.search({ since }, { uid: true })) || [];
         range = uids.length ? uids.join(',') : null;
+      }
+      if (isManual && !state && mb.exists > MANUAL_FOLDER_FULL_SCAN_MAX) {
+        logger.warn({ folder, mails: mb.exists, lookbackDays: lookback }, 'manual folder already holds many mails, older ones are skipped');
       }
       lastUid = 0;
     } else if (uidNext - 1 > state.last_uid) {

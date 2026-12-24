@@ -170,6 +170,8 @@ Sometimes a mail is missed, for example an invoice from a tiny shop that stage 1
 
 This also works for mails that were already rejected earlier: they are re-queued as soon as they appear in the manual folder.
 
+When the app sees the manual folder for the first time, it reads everything in it if it holds at most 50 mails. In a larger folder, such as an existing invoice archive, only mails that arrive from then on are processed (on the very first start also those within `INITIAL_LOOKBACK_DAYS`).
+
 ## How it works
 
 ```
@@ -184,7 +186,7 @@ IMAP ──► fetch new mails ──► Stage 1: classify (cheap LLM call)
                                    └──► alerts via SMTP (optional)
 ```
 
-One container runs one Node.js process with three parts: a scheduler (runs never overlap), a small server-rendered web UI with a JSON API, and a SQLite file in `DATA_DIR`. Every fetched mail is recorded with a processing status, so a crash or restart never loses a mail and never processes one twice. LLM output is validated against a schema. If it is invalid, the call is retried once with the error appended. Transient API errors (429/5xx) are retried with exponential backoff. A mail that fails in 3 runs is marked `failed` and counted on `/status`. A rate limit (429) that persists after the retries is different: it is not the mail's fault, so the run stops, no failed attempt is counted, and the remaining mails are processed in the next run. `LLM_REQUESTS_PER_MINUTE` avoids hitting per-minute limits in the first place.
+One container runs one Node.js process with three parts: a scheduler (runs never overlap), a small server-rendered web UI with a JSON API, and a SQLite file in `DATA_DIR`. Every fetched mail is recorded with a processing status, so a crash or restart never loses a mail and never processes one twice. LLM output is validated against a schema. If it is invalid, the call is retried once with the error appended. Transient API errors (429/5xx) are retried with exponential backoff. A mail that fails in 3 runs is marked `failed` and counted on `/status`. A rate limit (429) that persists after the retries is different: it is not the mail's fault, so the run stops, no failed attempt is counted, and the remaining mails are processed in the next run. An outage, a network problem or a rejected API key is treated the same way: the mail stays queued, and it only counts as its own failure if other mails got through in the same run. `LLM_REQUESTS_PER_MINUTE` avoids hitting per-minute limits in the first place.
 
 ### API
 

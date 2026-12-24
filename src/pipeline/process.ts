@@ -97,6 +97,16 @@ function markProcessed(db: Db, id: number, status: string, category: string, now
 
 export const MAX_EMAIL_ATTEMPTS = 3;
 
+/** Notes an error that is probably not the mail's fault: no attempt is counted, the mail moves to the end of the queue. */
+export function markDeferred(db: Db, id: number, error: string, now: Date): void {
+  db.prepare('UPDATE emails SET last_error = ?, processed_at = ? WHERE id = ?').run(error.slice(0, 1000), now.toISOString(), id);
+}
+
+/** Queues all failed mails again. Returns how many. */
+export function requeueFailed(db: Db): number {
+  return db.prepare(`UPDATE emails SET status = 'pending', attempts = 0, processed_at = NULL WHERE status = 'failed'`).run().changes;
+}
+
 /** Records a failed attempt; after 3 failed runs the mail is marked `failed`. */
 export function markAttemptFailed(db: Db, id: number, error: string, now: Date): 'pending' | 'failed' {
   const row = db.prepare('SELECT attempts FROM emails WHERE id = ?').get(id) as { attempts: number };
