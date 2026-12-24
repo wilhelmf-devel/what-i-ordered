@@ -63,6 +63,22 @@ describe('LLM client', () => {
     expect(parseJsonLoose('Here:\n```json\n{"a":1}\n```')).toEqual({ a: 1 });
   });
 
+  it('accepts an answer wrapped in a list without a retry', async () => {
+    const verdict = (category: string) => `{"category":"${category}","confidence":0.9,"suspicious_reasons":[]}`;
+    const extractInput = { ...classifyInput, body: 'x', pdfs: [] };
+    const one = backend([`[${verdict('shipping')}]`, `[${validExtract}]`]);
+    expect((await client(one.b).classify(classifyInput)).category).toBe('shipping');
+    expect((await client(one.b).extract(extractInput)).merchant_name).toBe('Shop');
+    // Stage 1: any verdict that is not "irrelevant" sends the mail to stage 2.
+    const many = backend([`[${verdict('irrelevant')},${verdict('invoice')}]`, `[${verdict('irrelevant')},${verdict('irrelevant')}]`]);
+    expect((await client(many.b).classify(classifyInput)).category).toBe('invoice');
+    expect((await client(many.b).classify(classifyInput)).category).toBe('irrelevant');
+    // Stage 2: never silently drop one of several orders; empty lists are invalid, too.
+    const bad = backend([`[${validExtract},${validExtract}]`, '[]']);
+    await expect(client(bad.b).extract(extractInput)).rejects.toBeInstanceOf(LlmValidationError);
+    expect(bad.calls[1]!.user).toContain('not a list');
+  });
+
   it('retries once with the validation error appended, then succeeds', async () => {
     const { b, calls } = backend(['{"category":"banana"}', '{"category":"irrelevant","confidence":1,"suspicious_reasons":[]}']);
     const r = await client(b).classify(classifyInput);

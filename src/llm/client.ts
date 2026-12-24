@@ -60,6 +60,22 @@ export function parseJsonLoose(text: string): unknown {
   }
 }
 
+/** Small local models like to wrap the object in a list: a list with one entry stands for that entry. */
+function unwrapSingle(json: unknown): unknown {
+  return Array.isArray(json) && json.length === 1 ? json[0] : json;
+}
+
+/**
+ * Stage 1 only routes, so for a list with several verdicts one that is not "irrelevant" is enough:
+ * stage 2 then reads the whole mail and decides.
+ */
+function pickVerdict(json: unknown): unknown {
+  if (!Array.isArray(json) || json.length === 0) return json;
+  const valid = json.map((v) => ClassifyResultSchema.safeParse(v)).flatMap((r) => (r.success ? [r.data] : []));
+  if (valid.length !== json.length) return json;
+  return valid.find((v) => v.category !== 'irrelevant') ?? valid[0];
+}
+
 function headerBlock(i: {
   fromName: string | null;
   fromAddress: string | null;
@@ -97,7 +113,7 @@ export class LlmClient implements LlmProvider {
       user,
       pdfs: [],
       maxTokens: 1024,
-    });
+    }, pickVerdict);
   }
 
   async extract(input: ExtractInput): Promise<ExtractResult> {
@@ -136,18 +152,19 @@ export class LlmClient implements LlmProvider {
   private async callJson<S extends z.ZodType>(
     schema: S,
     req: Parameters<ChatBackend['complete']>[0],
+    normalize: (json: unknown) => unknown = unwrapSingle,
   ): Promise<z.infer<S>> {
     const first = await this.complete(req);
-    const r1 = this.validate(schema, first);
+    const r1 = this.validate(schema, first, normalize);
     if (r1.ok) return r1.value;
 
     this.opts.logger?.debug({ error: r1.error }, 'invalid LLM JSON, retrying once');
     const retryReq = {
       ...req,
-      user: `${req.user}\n\n--- IMPORTANT ---\nYour previous answer was not valid:\n${r1.error}\nPrevious answer:\n${first.slice(0, 4000)}\n\nAnswer again with ONLY a valid JSON object of the required shape.`,
+      user: `${req.user}\n\n--- IMPORTANT ---\nYour previous answer was not valid:\n${r1.error}\nPrevious answer:\n${first.slice(0, 4000)}\n\nAnswer again with ONLY one valid JSON object of the required shape, not a list.`,
     };
     const second = await this.complete(retryReq);
-    const r2 = this.validate(schema, second);
+    const r2 = this.validate(schema, second, normalize);
     if (r2.ok) return r2.value;
     throw new LlmValidationError(`LLM returned invalid JSON twice: ${r2.error}`);
   }
@@ -173,10 +190,11 @@ export class LlmClient implements LlmProvider {
   private validate<S extends z.ZodType>(
     schema: S,
     text: string,
+    normalize: (json: unknown) => unknown,
   ): { ok: true; value: z.infer<S> } | { ok: false; error: string } {
     let json: unknown;
     try {
-      json = parseJsonLoose(text);
+      json = normalize(parseJsonLoose(text));
     } catch (err) {
       return { ok: false, error: `not parseable as JSON (${(err as Error).message})` };
     }
