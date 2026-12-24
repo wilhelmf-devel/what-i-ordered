@@ -185,7 +185,7 @@ Each extraction result is an **event** attached to exactly one order.
 `ordered → shipped → delivered`, plus the side states `cancelled`, `return_started → refunded`. Derive it from the latest relevant event. A user tick "arrived" counts as `delivered`.
 
 ### Warning conditions (computed at render time and in the worker)
-- `suspicious`: an event was flagged as suspicious.
+- `suspicious`: an event was flagged as suspicious, and the user has not confirmed the order since.
 - `disputed`: the user marked "Not mine / something's wrong".
 - `orphan`: an invoice/shipping/refund without an order confirmation.
 - `overdue`: not delivered and today > `expected_delivery_date` + 3 days, or with no expected date: > `order_date` + `DELIVERY_OVERDUE_DAYS`.

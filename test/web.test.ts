@@ -85,6 +85,41 @@ describe('web', () => {
     expect(res.statusCode).toBe(400);
   });
 
+  it('"yes" clears a suspicion until another suspicious mail arrives', async () => {
+    const { app, db } = setup();
+    // The mail date is chosen by the sender, so a back-dated mail must warn as well.
+    const fake = (occurredAt: string) =>
+      mergeExtraction(db, {
+        emailId: insertEmail(db, {}),
+        occurredAt,
+        extraction: extraction({ category: 'suspicious', merchant_name: 'Laden', merchant_domain: 'laden.example', order_number: 'L1', order_date: '2026-12-10', is_suspicious: true, suspicious_reasons: ['Komische Domain'] }),
+        fallbackMerchantName: 'x',
+        fallbackMerchantDomain: null,
+        now,
+      }).orderId;
+    const id = fake('2026-12-15T10:00:00Z');
+    const confirm = async (value: string | null) =>
+      (await app.inject({ method: 'POST', url: `/orders/${id}/confirm`, payload: { value } })).json();
+
+    expect((await app.inject(`/orders/${id}`)).body).toContain('hebt die Warnung auf');
+    let res = await confirm('ok');
+    expect(res.order.warnings).toEqual([]);
+    expect(res.html).not.toContain('hebt die Warnung auf');
+    expect((await app.inject('/?tab=warnings')).body).not.toContain('Laden');
+    expect((await app.inject(`/orders/${id}`)).body).toContain('Komische Domain');
+
+    expect((await confirm(null)).order.warnings).toContain('suspicious');
+    expect((await confirm('disputed')).order.warnings).toEqual(['suspicious', 'disputed', 'orphan']);
+
+    await confirm('ok');
+    expect(fake('2026-12-01T10:00:00Z')).toBe(id);
+    const page = (await app.inject(`/orders/${id}`)).body;
+    expect(page).toContain('hebt die Warnung auf');
+    expect(page).toMatch(/name="value" value="ok"/);
+    res = await confirm('ok');
+    expect(res.order.warnings).toEqual([]);
+  });
+
   it('form POST works without JS and redirects back', async () => {
     const { app, orderId } = setup();
     const res = await app.inject({

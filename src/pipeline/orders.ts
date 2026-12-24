@@ -18,6 +18,7 @@ export interface OrderView extends OrderRow {
   created_date: string;
   return_started_date: string | null;
   has_shipping_event: number;
+  suspicious_cleared: number;
   /** order_date, or the date the order was first seen. */
   sort_date: string;
 }
@@ -34,10 +35,13 @@ const BASE_QUERY = `
   SELECT o.*,
     (SELECT MAX(occurred_at) FROM order_events e WHERE e.order_id = o.id AND e.category = 'return') AS return_started_at,
     EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.category IN ('shipping', 'delivery')) AS has_shipping_event,
+    (o.user_confirmed IS 'ok' AND o.cleared_event_id IS NOT NULL AND NOT EXISTS (
+      SELECT 1 FROM order_events e WHERE e.order_id = o.id AND e.suspicious = 1 AND e.id > o.cleared_event_id
+    )) AS suspicious_cleared,
     COALESCE((SELECT MIN(occurred_at) FROM order_events e WHERE e.order_id = o.id), o.created_at) AS first_seen_at
   FROM orders o`;
 
-type RawRow = OrderRow & { return_started_at: string | null; has_shipping_event: number; first_seen_at: string };
+type RawRow = OrderRow & { return_started_at: string | null; has_shipping_event: number; suspicious_cleared: number; first_seen_at: string };
 
 function toView(db: Db, rows: RawRow[], s: ViewSettings): OrderView[] {
   if (rows.length === 0) return [];
@@ -126,11 +130,18 @@ export function getOrderEvents(db: Db, orderId: number): OrderEventView[] {
   }));
 }
 
-/** User check 1: null | ok | disputed. The timestamp records the last change (also an undo). Returns false if the order does not exist. */
+/**
+ * User check 1: null | ok | disputed. "ok" also settles the suspicious mails received so far.
+ * The timestamp records the last change (also an undo). Returns false if the order does not exist.
+ */
 export function setConfirmed(db: Db, id: number, value: 'ok' | 'disputed' | null, now: Date): boolean {
   const res = db
-    .prepare('UPDATE orders SET user_confirmed = ?, user_confirmed_at = ?, updated_at = ? WHERE id = ?')
-    .run(value, now.toISOString(), now.toISOString(), id);
+    .prepare(
+      `UPDATE orders SET user_confirmed = @value, user_confirmed_at = @now, updated_at = @now,
+         cleared_event_id = CASE WHEN @value = 'ok' THEN (SELECT MAX(id) FROM order_events WHERE order_id = @id) END
+       WHERE id = @id`,
+    )
+    .run({ value, now: now.toISOString(), id });
   return res.changes > 0;
 }
 

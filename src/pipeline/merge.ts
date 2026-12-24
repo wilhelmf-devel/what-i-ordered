@@ -30,6 +30,8 @@ export interface OrderRow {
   suspicious: number;
   user_confirmed: string | null;
   user_confirmed_at: string | null;
+  /** Latest event when the user said "ok"; suspicious events up to it are settled. */
+  cleared_event_id: number | null;
   user_arrived: number;
   user_arrived_at: string | null;
   created_at: string;

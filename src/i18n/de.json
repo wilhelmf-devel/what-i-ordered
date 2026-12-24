@@ -74,6 +74,7 @@
     "arrived": "Ja",
     "notArrived": "Noch nicht angekommen",
     "arrivedPossibleFrom": "ab {date} möglich",
+    "clearHint": "Bestellung wiedererkannt? „Ja“ hebt die Warnung auf.",
     "undoHint": "Nochmal tippen zum Zurücknehmen",
     "saved": "Gespeichert",
     "error": "Das hat nicht geklappt. Bitte nochmal versuchen.",

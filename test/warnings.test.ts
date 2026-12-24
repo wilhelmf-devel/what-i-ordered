@@ -5,6 +5,7 @@ const s = { today: '2026-12-19', deliveryOverdueDays: 14, returnRefundWarnDays: 
 const base: WarningInput = {
   status: 'ordered',
   suspicious: 0,
+  suspicious_cleared: 0,
   orphan: 0,
   user_confirmed: null,
   user_arrived: 0,
@@ -46,6 +47,7 @@ describe('warnings', () => {
     expect(computeWarnings({ ...base, orphan: 1 }, s)).toEqual(['orphan']);
     expect(computeWarnings({ ...base, orphan: 1, user_confirmed: 'ok' }, s)).toEqual([]);
     expect(computeWarnings({ ...base, orphan: 1, suspicious: 1, user_confirmed: 'ok' }, s)).toEqual(['suspicious']);
+    expect(computeWarnings({ ...base, orphan: 1, suspicious: 1, suspicious_cleared: 1, user_confirmed: 'ok' }, s)).toEqual([]);
   });
 
   it('severity: red for what needs action, amber for a look', () => {

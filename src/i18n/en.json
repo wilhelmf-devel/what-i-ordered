@@ -74,6 +74,7 @@
     "arrived": "Yes",
     "notArrived": "Not arrived yet",
     "arrivedPossibleFrom": "possible from {date}",
+    "clearHint": "You recognise this order? “Yes” removes the warning.",
     "undoHint": "Tap again to undo",
     "saved": "Saved",
     "error": "That did not work. Please try again.",

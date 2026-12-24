@@ -21,6 +21,10 @@
   const stepIndex = { ordered: 0, shipped: 1, delivered: 2 }[o.status];
   const showSteps = !unknown && stepIndex !== undefined;
 
+  // A suspicious mail after the "yes" asks the question again.
+  const suspicious = o.warnings.includes('suspicious');
+  const confirmed = o.user_confirmed === 'ok' && !suspicious;
+
   const done = o.user_confirmed === 'ok' && o.warnings.length === 0 &&
     (o.user_arrived || o.status === 'cancelled' || o.status === 'refunded');
   const shown = o.items.slice(0, 3);
@@ -87,8 +91,8 @@
         <div class="seg">
           <form method="post" action="/orders/<%= o.id %>/confirm" data-js-action>
             <input type="hidden" name="back" value="<%= it.back %>">
-            <input type="hidden" name="value" value="<%= o.user_confirmed === 'ok' ? '' : 'ok' %>">
-            <button class="btn btn-choice btn-yes" aria-pressed="<%= o.user_confirmed === 'ok' ? 'true' : 'false' %>" aria-label="<%= t('check.okLabel') %>">
+            <input type="hidden" name="value" value="<%= confirmed ? '' : 'ok' %>">
+            <button class="btn btn-choice btn-yes" aria-pressed="<%= confirmed ? 'true' : 'false' %>" aria-label="<%= t('check.okLabel') %>">
               <span class="tick"><%~ icon('check') %></span> <%= t('check.ok') %>
             </button>
           </form>
@@ -100,6 +104,7 @@
             </button>
           </form>
         </div>
+        <% if (suspicious) { %><p class="hint"><%= t('check.clearHint') %></p><% } %>
       </fieldset>
 
       <fieldset class="check">
@@ -116,7 +121,7 @@
         <% if (!o.gate.enabled) { %><p class="hint"><%= t('check.arrivedPossibleFrom', { date: i.shortDate(o.gate.from) }) %></p><% } %>
       </fieldset>
     </div>
-    <% if (o.user_confirmed || o.user_arrived) { %><p class="hint undo-hint"><%= t('check.undoHint') %></p><% } %>
+    <% if (confirmed || o.user_confirmed === 'disputed' || o.user_arrived) { %><p class="hint undo-hint"><%= t('check.undoHint') %></p><% } %>
 
     <% if (!it.detail) { %>
     <a class="details-link" href="/orders/<%= o.id %>"><%= t('order.details') %> <%~ icon('chevronRight') %></a>

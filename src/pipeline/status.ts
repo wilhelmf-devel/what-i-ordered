@@ -51,6 +51,8 @@ export function severity(warnings: readonly Warning[]): Severity {
 export interface WarningInput {
   status: string;
   suspicious: number | boolean;
+  /** The user vouched for the order and no suspicious mail has come in since. */
+  suspicious_cleared: number | boolean;
   orphan: number | boolean;
   user_confirmed: string | null;
   user_arrived: number | boolean;
@@ -70,13 +72,14 @@ export interface WarningSettings {
 
 export function computeWarnings(o: WarningInput, s: WarningSettings): Warning[] {
   const w: Warning[] = [];
-  if (o.suspicious) w.push('suspicious');
+  const suspicious = o.suspicious && !o.suspicious_cleared;
+  if (suspicious) w.push('suspicious');
   if (o.user_confirmed === 'disputed') w.push('disputed');
   // The user vouching for the order ("yes, I ordered this") settles the missing confirmation.
   if (o.orphan && o.user_confirmed !== 'ok') w.push('orphan');
 
   const notDelivered = (o.status === 'ordered' || o.status === 'shipped') && !o.user_arrived;
-  if (notDelivered && !o.suspicious && o.user_confirmed !== 'disputed') {
+  if (notDelivered && !suspicious && o.user_confirmed !== 'disputed') {
     const due = o.expected_delivery_date
       ? addDays(o.expected_delivery_date, 3)
       : addDays(o.order_date ?? o.created_date, s.deliveryOverdueDays);
