@@ -131,18 +131,23 @@ export function getOrderEvents(db: Db, orderId: number): OrderEventView[] {
 }
 
 /**
- * User check 1: null | ok | disputed. "ok" also settles the suspicious mails received so far.
+ * User check 1: null | ok | disputed. "ok" also settles the suspicious mails received so far,
+ * which then count for the status, too (except refunds).
  * The timestamp records the last change (also an undo). Returns false if the order does not exist.
  */
 export function setConfirmed(db: Db, id: number, value: 'ok' | 'disputed' | null, now: Date): boolean {
-  const res = db
-    .prepare(
-      `UPDATE orders SET user_confirmed = @value, user_confirmed_at = @now, updated_at = @now,
-         cleared_event_id = CASE WHEN @value = 'ok' THEN (SELECT MAX(id) FROM order_events WHERE order_id = @id) END
-       WHERE id = @id`,
-    )
-    .run({ value, now: now.toISOString(), id });
-  return res.changes > 0;
+  return db.transaction(() => {
+    const res = db
+      .prepare(
+        `UPDATE orders SET user_confirmed = @value, user_confirmed_at = @now, updated_at = @now,
+           cleared_event_id = CASE WHEN @value = 'ok' THEN (SELECT MAX(id) FROM order_events WHERE order_id = @id) END
+         WHERE id = @id`,
+      )
+      .run({ value, now: now.toISOString(), id });
+    if (res.changes === 0) return false;
+    refreshStatus(db, id, now.toISOString());
+    return true;
+  })();
 }
 
 /** User check 2: arrived yes/no. Re-derives the status. */

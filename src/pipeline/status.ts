@@ -19,18 +19,19 @@ export interface StatusEvent {
 }
 
 /**
- * Status = the status of the latest status-relevant event (invoices, receipts and suspicious
- * mails do not move the status). A user "arrived" tick counts as delivered.
+ * Status = the status of the latest status-relevant event (invoices and receipts do not move the
+ * status; the caller leaves out suspicious mails). Once a return has started, shipping and delivery
+ * notices are about the returned parcel, so only a refund or cancellation moves the status on.
+ * A user "arrived" tick counts as delivered.
  */
 export function deriveStatus(events: StatusEvent[], userArrived: boolean): OrderStatus {
   let status: OrderStatus = 'ordered';
-  let latest = '';
-  for (const e of events) {
+  let returned = false;
+  for (const e of [...events].sort((a, b) => (a.occurred_at < b.occurred_at ? -1 : a.occurred_at > b.occurred_at ? 1 : 0))) {
     const s = STATUS_BY_CATEGORY[e.category as Category];
-    if (s && e.occurred_at >= latest) {
-      status = s;
-      latest = e.occurred_at;
-    }
+    if (!s || (returned && (s === 'ordered' || s === 'shipped' || s === 'delivered'))) continue;
+    status = s;
+    if (s === 'return_started') returned = true;
   }
   if (userArrived && (status === 'ordered' || status === 'shipped')) return 'delivered';
   return status;

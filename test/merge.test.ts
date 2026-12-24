@@ -145,4 +145,34 @@ describe('merge', () => {
     merge({ category: 'refund', total_cents: 4899 }, '2026-12-10T10:00:00.000Z');
     expect(order(a.orderId).status).toBe('refunded');
   });
+
+  it('shipping and delivery notices after a return are about the return parcel', () => {
+    const { orderId } = merge({});
+    merge({ category: 'return' }, '2026-12-05T10:00:00.000Z');
+    merge({ category: 'shipping' }, '2026-12-06T10:00:00.000Z');
+    merge({ category: 'delivery' }, '2026-12-08T10:00:00.000Z');
+    expect(order(orderId).status).toBe('return_started');
+    // Late processing of a mail from before the return changes nothing either.
+    merge({ category: 'delivery' }, '2026-12-03T10:00:00.000Z');
+    expect(order(orderId).status).toBe('return_started');
+    merge({ category: 'refund' }, '2026-12-10T10:00:00.000Z');
+    merge({ category: 'delivery' }, '2026-12-11T10:00:00.000Z');
+    expect(order(orderId).status).toBe('refunded');
+  });
+
+  it('suspicious mails move the status only once the user vouches for the order, refunds never do', () => {
+    const { orderId } = merge({});
+    merge({ category: 'return' }, '2026-12-05T10:00:00.000Z');
+    merge({ category: 'refund', is_suspicious: true }, '2026-12-10T10:00:00.000Z');
+    expect(order(orderId).status).toBe('return_started');
+    setConfirmed(db, orderId, 'ok', now);
+    expect(order(orderId).status).toBe('return_started');
+
+    const b = merge({ order_number: 'B-2', category: 'shipping', is_suspicious: true }).orderId;
+    expect(order(b).status).toBe('ordered');
+    setConfirmed(db, b, 'ok', now);
+    expect(order(b).status).toBe('shipped');
+    setConfirmed(db, b, null, now);
+    expect(order(b).status).toBe('ordered');
+  });
 });

@@ -273,10 +273,24 @@ export function mergeExtraction(db: Db, input: MergeInput): MergeResult {
   })();
 }
 
+/** Brings all stored statuses up to date, e.g. after an update changed the rules. */
+export function refreshAllStatuses(db: Db, now: Date): void {
+  db.transaction(() => {
+    for (const { id } of db.prepare('SELECT id FROM orders').all() as { id: number }[]) refreshStatus(db, id, now.toISOString());
+  })();
+}
+
 /** Recomputes the derived order status from its events and the user's "arrived" tick. */
 export function refreshStatus(db: Db, orderId: number, nowIso: string): string {
   const events = db
-    .prepare('SELECT category, occurred_at FROM order_events WHERE order_id = ?')
+    .prepare(
+      // Suspicious mails do not count (a fake refund must not end the wait for the real one),
+      // unless the user has vouched for the order since. Even then a refund does not: "yes, I ordered
+      // this" says nothing about the money, the user confirms that separately.
+      `SELECT e.category, e.occurred_at FROM order_events e JOIN orders o ON o.id = e.order_id
+        WHERE e.order_id = ? AND (e.suspicious = 0 OR (o.user_confirmed = 'ok' AND e.id <= o.cleared_event_id AND e.category != 'refund'))
+        ORDER BY e.id`,
+    )
     .all(orderId) as StatusEvent[];
   const o = db.prepare('SELECT status, user_arrived FROM orders WHERE id = ?').get(orderId) as {
     status: string;

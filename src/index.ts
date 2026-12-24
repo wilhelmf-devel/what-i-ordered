@@ -6,6 +6,7 @@ import { createI18n } from './i18n/index.js';
 import { createImapClient } from './imap/client.js';
 import { createLlmClient } from './llm/index.js';
 import { createLogger } from './logger.js';
+import { refreshAllStatuses } from './pipeline/merge.js';
 import { Pipeline } from './pipeline/run.js';
 import { Scheduler } from './scheduler.js';
 import { buildServer } from './web/server.js';
@@ -23,6 +24,7 @@ async function main(): Promise<void> {
 
   const logger = createLogger(config.logLevel);
   const { db, created } = openDb(join(config.dataDir, 'what-i-ordered.db'));
+  refreshAllStatuses(db, new Date());
   logger.info({ dataDir: config.dataDir, created }, 'database ready');
 
   const i18n = createI18n(config.language, config.timeZone);
